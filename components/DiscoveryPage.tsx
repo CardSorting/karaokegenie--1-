@@ -8,11 +8,21 @@ interface DiscoveryPageProps {
 }
 
 const DiscoveryPage: React.FC<DiscoveryPageProps> = ({ onVideoClick }) => {
-    // Filter out 'All' and get videos for each genre
-    const genresWithVideos = GENRES.filter(g => g !== 'All').map(genre => ({
-        name: genre,
-        videos: getVideos(genre)
-    })).filter(g => g.videos.length > 0);
+    const [categories, setCategories] = React.useState<{ name: string; videos: KaraokeVideo[] }[]>([]);
+
+    React.useEffect(() => {
+        const loadGenres = async () => {
+            const genresToLoad = GENRES.filter(g => g !== 'All');
+            const results = await Promise.all(
+                genresToLoad.map(async (genre) => {
+                    const videos = await getVideos(genre);
+                    return { name: genre, videos };
+                })
+            );
+            setCategories(results.filter(c => c.videos.length > 0));
+        };
+        loadGenres();
+    }, []);
 
     return (
         <div className="h-full w-full bg-slate-950 overflow-y-auto pb-20 animate-fade-in">
@@ -21,7 +31,7 @@ const DiscoveryPage: React.FC<DiscoveryPageProps> = ({ onVideoClick }) => {
             </div>
 
             <div className="p-4 space-y-8">
-                {genresWithVideos.map(category => (
+                {categories.map(category => (
                     <div key={category.name} className="space-y-3">
                         <div className="flex items-center justify-between px-1">
                             <h2 className="text-lg font-bold text-white">{category.name}</h2>
@@ -33,14 +43,14 @@ const DiscoveryPage: React.FC<DiscoveryPageProps> = ({ onVideoClick }) => {
                                 <div
                                     key={video.id}
                                     onClick={() => onVideoClick(video)}
-                                    className="flex-none w-32 snap-start group cursor-pointer"
+                                    className="flex-none w-32 md:w-48 snap-start group cursor-pointer"
                                 >
                                     <div className="relative aspect-[9/16] bg-slate-800 rounded-lg overflow-hidden mb-2 border border-slate-700 group-hover:border-indigo-500 transition-all">
                                         {/* Thumbnail Placeholder since we don't have real ones yet, using gradient */}
                                         <div className={`w-full h-full bg-gradient-to-br ${category.name === 'Pop' ? 'from-pink-500/20 to-purple-500/20' :
-                                                category.name === 'Rock' ? 'from-red-500/20 to-orange-500/20' :
-                                                    category.name === 'Jazz' ? 'from-blue-500/20 to-cyan-500/20' :
-                                                        'from-emerald-500/20 to-teal-500/20'
+                                            category.name === 'Rock' ? 'from-red-500/20 to-orange-500/20' :
+                                                category.name === 'Jazz' ? 'from-blue-500/20 to-cyan-500/20' :
+                                                    'from-emerald-500/20 to-teal-500/20'
                                             }`}></div>
 
                                         <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/40">

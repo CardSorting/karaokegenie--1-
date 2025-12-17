@@ -420,57 +420,59 @@ const AppContent: React.FC = () => {
     return (
         <div className="app-container">
             {errorMsg && (
-                <div className="fixed top-4 left-4 right-4 z-[100] bg-red-500 text-white px-4 py-3 rounded-lg shadow-2xl flex items-center gap-3 max-w-md mx-auto">
+                <div className="fixed top-4 left-4 right-4 z-[100] bg-red-500 text-white px-4 py-3 rounded-lg shadow-2xl flex items-center gap-3 max-w-md mx-auto animate-slide-down">
                     <AlertCircle className="w-5 h-5 shrink-0" />
-                    <span className="flex-1 text-sm">{errorMsg}</span>
-                    <button onClick={() => setErrorMsg(null)} className="opacity-50 hover:opacity-100">✕</button>
+                    <span className="flex-1 text-sm font-medium">{errorMsg}</span>
+                    <button onClick={() => setErrorMsg(null)} className="opacity-70 hover:opacity-100 transition-opacity">✕</button>
                 </div>
             )}
 
             <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
 
-            {/* Main Content */}
-            {currentView === 'feed' && (
-                <Feed
-                    videos={feedVideos}
-                    onUserClick={handleUserClick}
-                />
-            )}
-
-            {currentView === 'user_feed' && (
-                <Feed
-                    videos={feedVideos}
-                    initialVideoId={initialVideoId}
-                    onUserClick={handleUserClick}
-                    onBack={() => setCurrentView('discovery')} // Basic back functionality, could ideally remember previous view
-                />
-            )}
-
-            {currentView === 'discovery' && (
-                <DiscoveryPage
-                    onVideoClick={handleDiscoveryVideoClick}
-                />
-            )}
-
-            {currentView === 'profile' && profileUserId && (
-                <ProfilePage
-                    userId={profileUserId}
-                    onBack={handleBackFromProfile}
-                    onVideoClick={handleVideoClick}
-                />
-            )}
-
-            {currentView === 'create' && renderCreateMode()}
-
-            {currentView === 'pricing' && (
-                <PricingPage onBack={() => handleNavigate('feed')} />
-            )}
-
-            {/* Navigation */}
+            {/* Navigation - First in DOM for Sidebar (Desktop), Last visually on Mobile via flex-col-reverse */}
             <Navigation
                 currentView={currentView === 'user_feed' ? 'feed' : currentView}
                 onNavigate={handleNavigate}
             />
+
+            {/* Main Content Area */}
+            <main className="flex-1 relative w-full h-full overflow-hidden bg-slate-950">
+                {currentView === 'feed' && (
+                    <Feed
+                        videos={feedVideos}
+                        onUserClick={handleUserClick}
+                    />
+                )}
+
+                {currentView === 'user_feed' && (
+                    <Feed
+                        videos={feedVideos}
+                        initialVideoId={initialVideoId}
+                        onUserClick={handleUserClick}
+                        onBack={() => setCurrentView('discovery')}
+                    />
+                )}
+
+                {currentView === 'discovery' && (
+                    <DiscoveryPage
+                        onVideoClick={handleDiscoveryVideoClick}
+                    />
+                )}
+
+                {currentView === 'profile' && profileUserId && (
+                    <ProfilePage
+                        userId={profileUserId}
+                        onBack={handleBackFromProfile}
+                        onVideoClick={handleVideoClick}
+                    />
+                )}
+
+                {currentView === 'create' && renderCreateMode()}
+
+                {currentView === 'pricing' && (
+                    <PricingPage onBack={() => handleNavigate('feed')} />
+                )}
+            </main>
         </div>
     );
 };

@@ -183,34 +183,34 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
 
             <div className="flex-1 overflow-y-auto">
                 {/* Hero Section with Animated Background */}
-                <div className="relative px-6 pt-12 pb-8 text-center overflow-hidden">
+                <div className="relative px-4 md:px-6 pt-8 md:pt-12 pb-6 md:pb-8 text-center overflow-hidden">
                     {/* Animated gradient background */}
                     <div className="absolute inset-0 bg-gradient-to-br from-indigo-600/20 via-purple-600/15 to-pink-600/20 animate-pulse-slow" />
                     <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900/40 via-transparent to-transparent" />
 
-                    {/* Floating elements for depth */}
-                    <div className="absolute top-20 left-10 w-32 h-32 bg-purple-500/10 rounded-full blur-2xl animate-float" />
-                    <div className="absolute bottom-10 right-10 w-40 h-40 bg-indigo-500/10 rounded-full blur-3xl animate-float-delayed" />
+                    {/* Floating elements for depth - Hidden on mobile to reduce clutter */}
+                    <div className="hidden md:block absolute top-20 left-10 w-32 h-32 bg-purple-500/10 rounded-full blur-2xl animate-float" />
+                    <div className="hidden md:block absolute bottom-10 right-10 w-40 h-40 bg-indigo-500/10 rounded-full blur-3xl animate-float-delayed" />
 
                     <div className="relative z-10">
                         {/* Crown icon with shadow */}
-                        <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-500 flex items-center justify-center shadow-2xl shadow-amber-500/40 animate-float-slow relative">
+                        <div className="w-16 h-16 md:w-20 md:h-20 mx-auto mb-4 md:mb-6 rounded-full bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-500 flex items-center justify-center shadow-2xl shadow-amber-500/40 animate-float-slow relative">
                             <div className="absolute inset-0 rounded-full bg-gradient-to-br from-amber-300 to-orange-400 blur-xl opacity-60" />
-                            <Crown className="w-10 h-10 text-white relative z-10" />
+                            <Crown className="w-8 h-8 md:w-10 md:h-10 text-white relative z-10" />
                         </div>
 
-                        <h2 className="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-200 tracking-tighter mb-3 animate-gradient">
+                        <h2 className="text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-200 tracking-tighter mb-3 animate-gradient">
                             Choose Your Plan
                         </h2>
-                        <p className="text-slate-300 max-w-sm mx-auto text-base md:text-lg leading-relaxed">
+                        <p className="text-slate-300 max-w-sm mx-auto text-sm md:text-lg leading-relaxed px-2">
                             Unlock the full power of KaraokeGenie with plans designed for every creator.
                         </p>
                     </div>
                 </div>
 
                 {/* Pricing Cards */}
-                <div className="px-6 pb-8">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto">
+                <div className="px-4 md:px-6 pb-8">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-6 max-w-6xl mx-auto">
                         {PRICING_TIERS.map((tier) => {
                             const isPopular = tier.popular;
                             const isLoadingTier = isLoading === tier.id;
@@ -219,8 +219,8 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                                 <div
                                     key={tier.id}
                                     className={`relative transition-all duration-300 ${isPopular
-                                            ? 'md:scale-105 md:-mt-4 z-10'
-                                            : 'hover:scale-[1.02]'
+                                        ? 'md:scale-105 md:-mt-4 z-10 order-first md:order-none'
+                                        : 'hover:scale-[1.02]'
                                         }`}
                                 >
                                     {/* Popular Badge */}
@@ -244,12 +244,12 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
 
                                     <GlassCard
                                         className={`h-full shadow-2xl ${isPopular
-                                                ? 'shadow-indigo-500/30 border-indigo-500/50'
-                                                : 'shadow-slate-900/50'
+                                            ? 'shadow-indigo-500/30 border-indigo-500/50'
+                                            : 'shadow-slate-900/50'
                                             }`}
                                         glowColor={isPopular ? 'indigo' : 'purple'}
                                     >
-                                        <div className="p-6 md:p-8 flex flex-col h-full">
+                                        <div className="p-5 md:p-8 flex flex-col h-full">
                                             {/* Tier Header */}
                                             <div className="text-center mb-6">
                                                 <div
@@ -282,14 +282,14 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                                                     <div
                                                         key={index}
                                                         className={`flex items-start gap-3 p-2.5 rounded-xl transition-all duration-200 ${feature.highlight
-                                                                ? 'bg-indigo-500/10 border border-indigo-500/20'
-                                                                : ''
+                                                            ? 'bg-indigo-500/10 border border-indigo-500/20'
+                                                            : ''
                                                             }`}
                                                     >
                                                         <div
                                                             className={`w-5 h-5 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${feature.included
-                                                                    ? 'bg-emerald-500/20'
-                                                                    : 'bg-slate-700/50'
+                                                                ? 'bg-emerald-500/20'
+                                                                : 'bg-slate-700/50'
                                                                 }`}
                                                         >
                                                             {feature.included ? (
@@ -300,10 +300,10 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                                                         </div>
                                                         <span
                                                             className={`text-sm ${feature.included
-                                                                    ? feature.highlight
-                                                                        ? 'text-white font-semibold'
-                                                                        : 'text-slate-200'
-                                                                    : 'text-slate-500 line-through'
+                                                                ? feature.highlight
+                                                                    ? 'text-white font-semibold'
+                                                                    : 'text-slate-200'
+                                                                : 'text-slate-500 line-through'
                                                                 }`}
                                                         >
                                                             {feature.text}
@@ -322,8 +322,8 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                                                     onClick={() => handleUpgrade(tier)}
                                                     disabled={isLoadingTier}
                                                     className={`w-full py-4 rounded-2xl text-white font-bold text-lg shadow-2xl transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed relative overflow-hidden group ${isPopular
-                                                            ? 'bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 shadow-indigo-500/40 hover:shadow-indigo-500/60'
-                                                            : 'bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-600 hover:to-slate-700'
+                                                        ? 'bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 shadow-indigo-500/40 hover:shadow-indigo-500/60'
+                                                        : 'bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-600 hover:to-slate-700'
                                                         }`}
                                                 >
                                                     {/* Button shine effect */}
@@ -378,8 +378,8 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                 )}
 
                 {/* Trust badges */}
-                <div className="px-6 pb-8">
-                    <div className="flex items-center justify-center gap-6 text-slate-400 text-sm flex-wrap max-w-6xl mx-auto">
+                <div className="px-4 md:px-6 pb-8">
+                    <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-slate-400 text-sm max-w-6xl mx-auto">
                         <span className="flex items-center gap-2">
                             <div className="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center">
                                 <Shield className="w-4 h-4 text-emerald-400" />
@@ -402,8 +402,8 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                 </div>
 
                 {/* FAQ Section */}
-                <div className="px-6 pb-12">
-                    <h3 className="text-white text-2xl font-bold mb-6 text-center">Frequently Asked Questions</h3>
+                <div className="px-4 md:px-6 pb-24 md:pb-12">
+                    <h3 className="text-white text-xl md:text-2xl font-bold mb-6 text-center">Frequently Asked Questions</h3>
                     <div className="space-y-3 max-w-3xl mx-auto">
                         {faqs.map((faq, index) => (
                             <div
@@ -412,7 +412,7 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                             >
                                 <button
                                     onClick={() => setFaqOpen(faqOpen === index ? null : index)}
-                                    className="w-full p-5 flex items-center justify-between text-left hover:bg-slate-700/20 transition-colors"
+                                    className="w-full p-4 md:p-5 flex items-center justify-between text-left hover:bg-slate-700/20 transition-colors"
                                 >
                                     <span className="text-slate-200 font-medium pr-4">{faq.question}</span>
                                     <ChevronDown

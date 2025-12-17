@@ -139,7 +139,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
                                 <p>{isCurrentUser ? "You haven't created any videos yet" : "No videos yet"}</p>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-3 gap-0.5">
+                            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-0.5">
                                 {videos.map(video => (
                                     <div
                                         key={video.id}
@@ -169,7 +169,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
                                 <p>No images generated yet</p>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-3 gap-0.5">
+                            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-0.5">
                                 {allImages.map((src, i) => (
                                     <div key={i} className="aspect-square relative cursor-pointer group overflow-hidden bg-slate-900">
                                         <img src={src} alt="" className="w-full h-full object-cover transition-transform group-hover:scale-105" />
@@ -185,7 +185,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
                                 <p>No bookmarks yet</p>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-3 gap-0.5">
+                            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-0.5">
                                 {bookmarkedVideos.map(video => (
                                     <div
                                         key={video.id}
