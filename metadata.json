@@ -1,0 +1,5 @@
+{
+  "name": "KaraokeGenie",
+  "description": "A time-synced karaoke visualizer that uses AI to generate mood backgrounds and exports your performance to video.",
+  "requestFramePermissions": []
+}

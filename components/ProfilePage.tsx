@@ -1,0 +1,146 @@
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, Eye, User as UserIcon, Grid3X3 } from 'lucide-react';
+import { User, KaraokeVideo } from '../types';
+import { getUser, getUserVideos, formatViewCount, currentUser } from '../services/dataService';
+
+interface ProfilePageProps {
+    userId: string;
+    onBack: () => void;
+    onVideoClick: (video: KaraokeVideo) => void;
+}
+
+const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick }) => {
+    const [user, setUser] = useState<User | null>(null);
+    const [videos, setVideos] = useState<KaraokeVideo[]>([]);
+
+    useEffect(() => {
+        const userData = getUser(userId);
+        if (userData) {
+            setUser(userData);
+            setVideos(getUserVideos(userId));
+        }
+    }, [userId]);
+
+    if (!user) {
+        return (
+            <div className="h-full flex items-center justify-center text-white/60">
+                <p>User not found</p>
+            </div>
+        );
+    }
+
+    const isCurrentUser = user.id === currentUser.id;
+    const totalViews = videos.reduce((sum, v) => sum + v.viewCount, 0);
+
+    return (
+        <div className="h-full flex flex-col bg-slate-950 overflow-hidden">
+            {/* Header */}
+            <div className="flex items-center justify-between p-4 border-b border-slate-800 bg-slate-950 sticky top-0 z-10">
+                <button
+                    onClick={onBack}
+                    className="p-2 hover:bg-slate-800 rounded-full transition-colors"
+                >
+                    <ArrowLeft className="w-5 h-5 text-white" />
+                </button>
+                <h1 className="text-white font-bold">@{user.username}</h1>
+                <div className="w-9" /> {/* Spacer for alignment */}
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+                {/* Profile Info */}
+                <div className="p-6 text-center border-b border-slate-800">
+                    {/* Avatar */}
+                    <div className="w-24 h-24 mx-auto mb-4 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center">
+                        {user.avatarUrl ? (
+                            <img src={user.avatarUrl} alt="" className="w-full h-full rounded-full object-cover" />
+                        ) : (
+                            <UserIcon className="w-12 h-12 text-white" />
+                        )}
+                    </div>
+
+                    {/* Name */}
+                    <h2 className="text-white text-xl font-bold mb-1">{user.displayName}</h2>
+                    <p className="text-slate-400 text-sm mb-4">@{user.username}</p>
+
+                    {/* Stats */}
+                    <div className="flex justify-center gap-8 mb-4">
+                        <div className="text-center">
+                            <p className="text-white text-xl font-bold">{videos.length}</p>
+                            <p className="text-slate-400 text-sm">Videos</p>
+                        </div>
+                        <div className="text-center">
+                            <p className="text-white text-xl font-bold">{formatViewCount(totalViews)}</p>
+                            <p className="text-slate-400 text-sm">Total Views</p>
+                        </div>
+                    </div>
+
+                    {/* Bio */}
+                    <p className="text-slate-300 text-sm">{user.bio}</p>
+                </div>
+
+                {/* Videos Grid Header */}
+                <div className="flex items-center gap-2 p-4 border-b border-slate-800 sticky top-0 bg-slate-950 z-[5]">
+                    <Grid3X3 className="w-5 h-5 text-white" />
+                    <span className="text-white font-medium">Videos</span>
+                </div>
+
+                {/* Videos Grid */}
+                <div className="p-1 min-h-[50vh]">
+                    {videos.length === 0 ? (
+                        <div className="flex items-center justify-center h-40 text-slate-500">
+                            <p>{isCurrentUser ? "You haven't created any videos yet" : "No videos yet"}</p>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-3 gap-0.5">
+                            {videos.map(video => (
+                                <div
+                                    key={video.id}
+                                    className="aspect-[9/16] relative cursor-pointer group overflow-hidden bg-slate-900"
+                                    onClick={() => onVideoClick(video)}
+                                >
+                                    {/* Thumbnail gradient */}
+                                    <div
+                                        className="absolute inset-0 transition-transform group-hover:scale-105"
+                                        style={{
+                                            background: `linear-gradient(135deg, ${getGradient(video.id)[0]} 0%, ${getGradient(video.id)[1]} 100%)`,
+                                        }}
+                                    />
+
+                                    {/* Overlay on hover */}
+                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+
+                                    {/* View count */}
+                                    <div className="absolute bottom-1 left-1 flex items-center gap-1 text-white text-[10px] font-medium drop-shadow-md">
+                                        <Eye className="w-3 h-3" />
+                                        <span>{formatViewCount(video.viewCount)}</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+// Helper to get gradient colors
+const getGradient = (id: string): [string, string] => {
+    const gradients: [string, string][] = [
+        ['#667eea', '#764ba2'],
+        ['#f093fb', '#f5576c'],
+        ['#4facfe', '#00f2fe'],
+        ['#43e97b', '#38f9d7'],
+        ['#fa709a', '#fee140'],
+        ['#a18cd1', '#fbc2eb'],
+    ];
+    // Simple hash to pick a gradient
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) {
+        hash = id.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const index = Math.abs(hash) % gradients.length;
+    return gradients[index];
+};
+
+export default ProfilePage;
