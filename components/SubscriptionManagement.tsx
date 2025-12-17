@@ -103,32 +103,54 @@ const SubscriptionManagement: React.FC<SubscriptionManagementProps> = ({ onClose
         );
     }
 
+    const tierDisplay = subscription ? getTierDisplay(subscription.tier) : getTierDisplay('free');
+    const statusDisplay = subscription ? getStatusDisplay(subscription.status) : { text: 'Free', color: 'text-slate-400', bg: 'bg-slate-500/10' };
+
     if (!subscription) {
         return (
-            <GlassCard className="p-8">
-                <div className="text-center">
-                    <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-700/50 flex items-center justify-center">
-                        <Crown className="w-8 h-8 text-slate-400" />
+            <div className="space-y-4">
+                <GlassCard className="p-4 sm:p-6 md:p-8">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+                        <div>
+                            <div className="flex items-center gap-3 mb-2">
+                                <div className={`p-2 rounded-xl bg-white/5 border border-white/5`}>
+                                    <Crown className={`w-6 h-6 ${tierDisplay.color}`} />
+                                </div>
+                                <h3 className={`text-xl sm:text-2xl md:text-3xl font-black uppercase tracking-tighter ${tierDisplay.color}`}>
+                                    {tierDisplay.name} Plan
+                                </h3>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${statusDisplay.bg} ${statusDisplay.color}`}>
+                                    {statusDisplay.text}
+                                </span>
+                            </div>
+                        </div>
                     </div>
-                    <h3 className="text-xl font-bold text-white mb-2">No Active Subscription</h3>
-                    <p className="text-slate-400 mb-6">
-                        Upgrade to Artist or Superstar to unlock unlimited music and premium tools.
-                    </p>
-                    {onClose && (
-                        <button
-                            onClick={onClose}
-                            className="px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-semibold hover:shadow-lg transition-all"
-                        >
-                            View Plans
-                        </button>
-                    )}
-                </div>
-            </GlassCard>
+
+                    <div className="space-y-3 mb-8">
+                        <div className="p-4 rounded-2xl bg-slate-900/50 border border-white/5">
+                            <p className="text-slate-400 text-sm leading-relaxed">
+                                You are currently on the {tierDisplay.name} plan. Upgrade to Artist or Superstar to unlock unlimited music, priority generation, and premium tools.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3">
+                        {onClose && (
+                            <button
+                                onClick={onClose}
+                                className="w-full py-4 rounded-2xl btn-premium flex items-center justify-center gap-3 group shadow-xl shadow-indigo-500/10"
+                            >
+                                <Sparkles className="w-5 h-5 text-white group-hover:rotate-12 transition-transform" />
+                                <span className="font-black text-xs tracking-widest text-white uppercase">Browse Upgrade Plans</span>
+                            </button>
+                        )}
+                    </div>
+                </GlassCard>
+            </div>
         );
     }
-
-    const tierDisplay = getTierDisplay(subscription.tier);
-    const statusDisplay = getStatusDisplay(subscription.status);
 
     return (
         <div className="space-y-4">

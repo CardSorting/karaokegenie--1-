@@ -1,6 +1,7 @@
 import React from 'react';
 import { Home, PlusSquare, User, Compass, Crown } from 'lucide-react';
 import { AppView } from '../types';
+import { useSubscription } from '../hooks/useSubscription';
 
 interface NavigationProps {
     currentView: AppView;
@@ -8,6 +9,8 @@ interface NavigationProps {
 }
 
 const Navigation: React.FC<NavigationProps> = ({ currentView, onNavigate }) => {
+    const { subscription, loading } = useSubscription();
+
     const navItems = [
         { view: 'feed' as AppView, icon: Home, label: 'Feed' },
         { view: 'discovery' as AppView, icon: Compass, label: 'Explore' },
@@ -15,6 +18,26 @@ const Navigation: React.FC<NavigationProps> = ({ currentView, onNavigate }) => {
         { view: 'pricing' as AppView, icon: Crown, label: 'Upgrade' },
         { view: 'profile' as AppView, icon: User, label: 'Profile' },
     ];
+
+    const getSubscriptionLabel = () => {
+        if (loading) return "LOADING...";
+        if (!subscription || (subscription.status !== 'active' && subscription.status !== 'trialing')) return "STARTER PLAN";
+
+        switch (subscription.tier) {
+            case 'pro': return "ARTIST PLAN";
+            case 'premium': return "SUPERSTAR PLAN";
+            default: return "STARTER PLAN";
+        }
+    };
+
+    const getStatusColor = () => {
+        if (!subscription || (subscription.status !== 'active' && subscription.status !== 'trialing')) return 'text-slate-400';
+        switch (subscription.tier) {
+            case 'pro': return 'text-indigo-400';
+            case 'premium': return 'text-amber-400';
+            default: return 'text-slate-400';
+        }
+    };
 
     return (
         <>
@@ -63,11 +86,13 @@ const Navigation: React.FC<NavigationProps> = ({ currentView, onNavigate }) => {
                     <div className="py-6 px-2 border-t border-white/5">
                         <div className="flex items-center gap-3 p-3 rounded-2xl bg-white/5 border border-white/5">
                             <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center">
-                                <Crown className="w-4 h-4 text-yellow-500" />
+                                <Crown className={`w-4 h-4 ${getStatusColor()}`} />
                             </div>
                             <div className="flex-1 min-w-0">
-                                <p className="text-[10px] font-bold text-slate-500 tracking-wider">STATUS</p>
-                                <p className="text-xs font-black text-white truncate">PREMIUM PLAN</p>
+                                <p className="text-[10px] font-bold text-slate-500 tracking-wider uppercase">Status</p>
+                                <p className={`text-xs font-black truncate ${getStatusColor()}`}>
+                                    {getSubscriptionLabel()}
+                                </p>
                             </div>
                         </div>
                     </div>
