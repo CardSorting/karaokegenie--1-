@@ -11,6 +11,7 @@ import Navigation from './components/Navigation';
 import DiscoveryPage from './components/DiscoveryPage';
 import AuthModal from './components/AuthModal';
 import PublishModal from './components/VideoExportModal';
+import PricingPage from './components/PricingPage';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { parseLrc, formatTime } from './utils/lrcParser';
 import { fileToBase64, extractBase64Data } from './utils/fileUtils';
@@ -460,6 +461,10 @@ const AppContent: React.FC = () => {
             )}
 
             {currentView === 'create' && renderCreateMode()}
+
+            {currentView === 'pricing' && (
+                <PricingPage onBack={() => handleNavigate('feed')} />
+            )}
 
             {/* Navigation */}
             <Navigation

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Eye, User as UserIcon, Grid3X3, Image as ImageIcon, Bookmark } from 'lucide-react';
+import { ArrowLeft, Eye, User as UserIcon, Grid3X3, Image as ImageIcon, Bookmark, Crown, Settings } from 'lucide-react';
 import { User, KaraokeVideo } from '../types';
 import { getUser, getUserVideos, formatViewCount, getBookmarkedVideos } from '../services/dataService';
 import { useAuth } from '../contexts/AuthContext';
+import SubscriptionManagement from './SubscriptionManagement';
 
 interface ProfilePageProps {
     userId: string;
@@ -15,7 +16,8 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
     const [user, setUser] = useState<User | null>(null);
     const [videos, setVideos] = useState<KaraokeVideo[]>([]);
     const [bookmarkedVideos, setBookmarkedVideos] = useState<KaraokeVideo[]>([]);
-    const [activeTab, setActiveTab] = useState<'videos' | 'images' | 'bookmarks'>('videos');
+    const [activeTab, setActiveTab] = useState<'videos' | 'images' | 'bookmarks' | 'subscription'>('videos');
+    const [showSubscription, setShowSubscription] = useState(false);
 
     useEffect(() => {
         const loadData = async () => {
@@ -112,12 +114,20 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
                         <ImageIcon className="w-5 h-5" />
                     </button>
                     {isCurrentUser && (
-                        <button
-                            onClick={() => setActiveTab('bookmarks')}
-                            className={`flex-1 p-3 flex justify-center items-center gap-2 transition-colors ${activeTab === 'bookmarks' ? 'text-white border-b-2 border-white' : 'text-slate-500 hover:text-white'}`}
-                        >
-                            <Bookmark className="w-5 h-5" />
-                        </button>
+                        <>
+                            <button
+                                onClick={() => setActiveTab('bookmarks')}
+                                className={`flex-1 p-3 flex justify-center items-center gap-2 transition-colors ${activeTab === 'bookmarks' ? 'text-white border-b-2 border-white' : 'text-slate-500 hover:text-white'}`}
+                            >
+                                <Bookmark className="w-5 h-5" />
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('subscription')}
+                                className={`flex-1 p-3 flex justify-center items-center gap-2 transition-colors ${activeTab === 'subscription' ? 'text-white border-b-2 border-white' : 'text-slate-500 hover:text-white'}`}
+                            >
+                                <Crown className="w-5 h-5" />
+                            </button>
+                        </>
                     )}
                 </div>
 
@@ -197,6 +207,12 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
                                 ))}
                             </div>
                         )
+                    )}
+
+                    {activeTab === 'subscription' && isCurrentUser && (
+                        <div className="p-4">
+                            <SubscriptionManagement />
+                        </div>
                     )}
                 </div>
             </div>

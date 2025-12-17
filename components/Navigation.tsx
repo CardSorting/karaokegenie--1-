@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, PlusSquare, User, Compass } from 'lucide-react';
+import { Home, PlusSquare, User, Compass, Crown } from 'lucide-react';
 import { AppView } from '../types';
 
 interface NavigationProps {
@@ -12,6 +12,7 @@ const Navigation: React.FC<NavigationProps> = ({ currentView, onNavigate }) => {
         { view: 'feed' as AppView, icon: Home, label: 'Home' },
         { view: 'discovery' as AppView, icon: Compass, label: 'Discover' },
         { view: 'create' as AppView, icon: PlusSquare, label: 'Create', isSpecial: true },
+        { view: 'pricing' as AppView, icon: Crown, label: 'Pro' },
         { view: 'profile' as AppView, icon: User, label: 'Profile' },
     ];
 

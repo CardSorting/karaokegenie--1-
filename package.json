@@ -1,5 +1,5 @@
 {
-  "name": "karaokegenie",
+  "name": "dreambeesai",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@google/genai": "^1.33.0",
+    "@stripe/stripe-js": "^8.6.0",
     "firebase": "^12.7.0",
     "lucide-react": "^0.561.0",
     "mediabunny": "^1.27.0",

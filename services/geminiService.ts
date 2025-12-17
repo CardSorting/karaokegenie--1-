@@ -1,25 +1,22 @@
 import { GoogleGenAI } from "@google/genai";
 import { PROMPTS, STYLES_CONFIG, STORYBOARD_SCHEMA } from "../config/prompts";
+import { generateImageWithModal } from "./modalService";
 
 const getClient = () => {
-  const apiKey = process.env.API_KEY;
+  const apiKey = process.env.API_KEY || (import.meta as any).env.VITE_FIREBASE_API_KEY; // Fallback or adjustment if needed
   if (!apiKey) throw new Error("API Key not found");
   return new GoogleGenAI({ apiKey });
 };
 
 export const generateBackgroundImage = async (prompt: string, aspectRatio: string): Promise<string> => {
-  const ai = getClient();
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-pro-image-preview',
-    contents: { parts: [{ text: PROMPTS.IMAGE_GENERATION(prompt) }] },
-    config: {
-      imageConfig: { imageSize: '1K', aspectRatio: aspectRatio as any }
-    }
-  });
-
-  const imgPart = response.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
-  if (!imgPart?.inlineData?.data) throw new Error("No image generated");
-  return `data:image/png;base64,${imgPart.inlineData.data}`;
+  try {
+    return await generateImageWithModal(PROMPTS.IMAGE_GENERATION(prompt), aspectRatio);
+  } catch (error) {
+    console.error("Modal generation failed, falling back to gemini (if possible) or throwing", error);
+    // If you want to keep Gemini as a fallback, you could put the old logic here.
+    // However, the task is to REPLACE, so we will throw or provide a clear error.
+    throw error;
+  }
 };
 
 export const generateLrcFromAudio = async (audioBase64: string, mimeType: string): Promise<string> => {

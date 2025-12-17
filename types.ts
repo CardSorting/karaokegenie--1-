@@ -1,7 +1,7 @@
 export type ProcessStatus = 'idle' | 'loading' | 'success' | 'error';
 export type AspectRatio = '16:9' | '9:16';
 export type AppStep = 'upload' | 'processing' | 'studio' | 'export';
-export type AppView = 'feed' | 'discovery' | 'profile' | 'create';
+export type AppView = 'feed' | 'discovery' | 'profile' | 'create' | 'pricing';
 
 export interface LyricLine {
   time: number;
@@ -62,4 +62,48 @@ export interface KaraokeVideo {
   viewCount: number;
   createdAt: number;
   genre: string;
+}
+
+// Subscription and Payment Types
+export type SubscriptionTier = 'free' | 'pro' | 'premium';
+export type SubscriptionStatus = 'active' | 'canceled' | 'past_due' | 'trialing' | 'incomplete' | 'incomplete_expired' | 'unpaid';
+
+export interface PricingTier {
+  id: string;
+  name: string;
+  tier: SubscriptionTier;
+  price: number;
+  priceId: string;
+  currency: string;
+  interval: 'month' | 'year';
+  features: PricingFeature[];
+  popular?: boolean;
+  savings?: string;
+}
+
+export interface PricingFeature {
+  text: string;
+  included: boolean;
+  highlight?: boolean;
+  tooltip?: string;
+}
+
+export interface Subscription {
+  id: string;
+  userId: string;
+  status: SubscriptionStatus;
+  tier: SubscriptionTier;
+  currentPeriodStart: number;
+  currentPeriodEnd: number;
+  cancelAtPeriodEnd: boolean;
+  stripeSubscriptionId?: string;
+  stripeCustomerId?: string;
+}
+
+export interface CheckoutSessionResult {
+  success: boolean;
+  sessionId?: string;
+  url?: string;
+  error?: string;
+  errorCode?: string;
 }
