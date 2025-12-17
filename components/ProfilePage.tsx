@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Eye, User as UserIcon, Grid3X3, Image as ImageIcon, Bookmark, Crown, Settings } from 'lucide-react';
-import { User, KaraokeVideo } from '../types';
-import { getUser, getUserVideos, formatViewCount, getBookmarkedVideos } from '../services/dataService';
+import React, { useState } from 'react';
+import { ArrowLeft, Eye, User as UserIcon, Grid3X3, Image as ImageIcon, Bookmark, Crown } from 'lucide-react';
+import { KaraokeVideo } from '../types';
+import { formatViewCount } from '../services/dataService';
 import { useAuth } from '../contexts/AuthContext';
+import { getGradient } from '../utils/styleUtils';
+import { useProfileData } from '../hooks/useProfileData';
 import SubscriptionManagement from './SubscriptionManagement';
 
 interface ProfilePageProps {
@@ -13,29 +15,16 @@ interface ProfilePageProps {
 
 const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick }) => {
     const { currentUser } = useAuth();
-    const [user, setUser] = useState<User | null>(null);
-    const [videos, setVideos] = useState<KaraokeVideo[]>([]);
-    const [bookmarkedVideos, setBookmarkedVideos] = useState<KaraokeVideo[]>([]);
+    const { user, videos, bookmarkedVideos, loading } = useProfileData(userId);
     const [activeTab, setActiveTab] = useState<'videos' | 'images' | 'bookmarks' | 'subscription'>('videos');
-    const [showSubscription, setShowSubscription] = useState(false);
 
-    useEffect(() => {
-        const loadData = async () => {
-            const userData = await getUser(userId);
-            if (userData) {
-                setUser(userData);
-                const userVideos = await getUserVideos(userId);
-                setVideos(userVideos);
-
-                // If viewing own profile, also load bookmarks
-                if (currentUser && currentUser.id === userId) {
-                    const bookmarks = await getBookmarkedVideos(userId);
-                    setBookmarkedVideos(bookmarks);
-                }
-            }
-        };
-        loadData();
-    }, [userId, currentUser]);
+    if (loading) {
+        return (
+            <div className="h-full flex items-center justify-center text-white/60">
+                <div className="animate-spin w-8 h-8 border-2 border-indigo-500 rounded-full border-t-transparent" />
+            </div>
+        );
+    }
 
     if (!user) {
         return (
@@ -218,25 +207,6 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
             </div>
         </div>
     );
-};
-
-// Helper to get gradient colors
-const getGradient = (id: string): [string, string] => {
-    const gradients: [string, string][] = [
-        ['#667eea', '#764ba2'],
-        ['#f093fb', '#f5576c'],
-        ['#4facfe', '#00f2fe'],
-        ['#43e97b', '#38f9d7'],
-        ['#fa709a', '#fee140'],
-        ['#a18cd1', '#fbc2eb'],
-    ];
-    // Simple hash to pick a gradient
-    let hash = 0;
-    for (let i = 0; i < id.length; i++) {
-        hash = id.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const index = Math.abs(hash) % gradients.length;
-    return gradients[index];
 };
 
 export default ProfilePage;

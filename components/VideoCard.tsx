@@ -145,7 +145,7 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) =
     const [color1, color2] = getGradientColors();
 
     return (
-        <div className="video-card">
+        <div className="relative w-full h-full overflow-hidden bg-slate-900">
             {/* Background Gradient Animation */}
             <div
                 className="absolute inset-0"

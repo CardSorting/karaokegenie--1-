@@ -1,74 +1,41 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { KaraokeVideo } from '../types';
 import VideoCard from './VideoCard';
+import { useIntersectionObserver } from '../hooks/useIntersectionObserver';
 
 interface FeedProps {
     videos: KaraokeVideo[];
     initialVideoId?: string | null;
     onUserClick: (userId: string) => void;
-    onBack?: () => void; // Optional back button for user feeds
+    onBack?: () => void;
 }
 
 const Feed: React.FC<FeedProps> = ({ videos, initialVideoId, onUserClick, onBack }) => {
-    const [activeIndex, setActiveIndex] = useState(0);
-    const containerRef = useRef<HTMLDivElement>(null);
-    const observerRef = useRef<IntersectionObserver | null>(null);
+    // Custom hook handles observation logic
+    const { containerRef, activeIndex, setActiveIndex } = useIntersectionObserver({
+        threshold: 0.6
+    });
 
-    // Initialize active index based on initialVideoId or 0
+    // Jump to initial video if specified
     useEffect(() => {
-        if (initialVideoId) {
+        if (initialVideoId && containerRef.current) {
             const index = videos.findIndex(v => v.id === initialVideoId);
             if (index !== -1) {
                 setActiveIndex(index);
-                // Scroll to item immediately
-                if (containerRef.current) {
-                    const el = containerRef.current.children[index] as HTMLElement;
-                    if (el) el.scrollIntoView();
+                const el = containerRef.current.children[index] as HTMLElement;
+                if (el) {
+                    // Use setTimeout to ensure layout is ready
+                    setTimeout(() => el.scrollIntoView(), 0);
                 }
             }
         }
-    }, [initialVideoId, videos]);
+    }, [initialVideoId, videos, setActiveIndex]); // Add proper deps
 
-    // Setup Intersection Observer for active card detection
-    useEffect(() => {
-        const container = containerRef.current;
-        if (!container) return;
-
-        const options = {
-            root: container,
-            threshold: 0.6 // Card must be 60% visible to be considered active
-        };
-
-        observerRef.current = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const index = Number(entry.target.getAttribute('data-index'));
-                    if (!isNaN(index)) {
-                        setActiveIndex(index);
-                    }
-                }
-            });
-        }, options);
-
-        // Observe all children
-        Array.from(container.children).forEach(child => {
-            observerRef.current?.observe(child);
-        });
-
-        return () => {
-            observerRef.current?.disconnect();
-        };
-    }, [videos]);
-
-
-    // Handle keyboard navigation
+    // Keyboard navigation
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (!containerRef.current) return;
             const container = containerRef.current;
-            const currentChild = container.children[activeIndex] as HTMLElement;
-
-            if (!currentChild) return;
+            if (!container) return;
 
             if (e.key === 'ArrowDown' || e.key === 'j') {
                 e.preventDefault();
@@ -97,19 +64,25 @@ const Feed: React.FC<FeedProps> = ({ videos, initialVideoId, onUserClick, onBack
                     </button>
                 )}
                 <p>No videos found.</p>
-                <button
-                    onClick={async () => {
-                        const { seedDatabase } = await import('../services/seedService');
-                        const success = await seedDatabase();
-                        if (success) window.location.reload();
-                    }}
-                    className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium"
-                >
-                    Seed Database (Dev)
-                </button>
+                <div className="flex gap-4">
+                    <button
+                        onClick={async () => {
+                            const { seedDatabase } = await import('../services/seedService');
+                            const success = await seedDatabase();
+                            if (success) window.location.reload();
+                        }}
+                        className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium"
+                    >
+                        Seed Database (Dev)
+                    </button>
+                </div>
             </div>
         );
     }
+
+    // Virtualization / Windowing logic
+    // We render placeholders for items far from the active index to save memory/DOM weight
+    const RENDER_WINDOW = 1; // Render active +/- 1 item fully
 
     return (
         <div className="relative h-full w-full">
@@ -124,21 +97,33 @@ const Feed: React.FC<FeedProps> = ({ videos, initialVideoId, onUserClick, onBack
 
             <div
                 ref={containerRef}
-                className="feed-container h-full w-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
+                className="absolute inset-0 w-full h-full overflow-y-auto snap-y snap-mandatory scrollbar-hide scroll-smooth max-w-[500px] mx-auto [&::-webkit-scrollbar]:hidden overscroll-y-contain"
             >
-                {videos.map((video, index) => (
-                    <div
-                        key={video.id}
-                        data-index={index}
-                        className="w-full h-full snap-start snap-always"
-                    >
-                        <VideoCard
-                            video={video}
-                            isActive={index === activeIndex}
-                            onUserClick={onUserClick}
-                        />
-                    </div>
-                ))}
+                {videos.map((video, index) => {
+                    // Determine if we should render full content
+                    const shouldRender = Math.abs(activeIndex - index) <= RENDER_WINDOW;
+
+                    return (
+                        <div
+                            key={video.id}
+                            data-index={index}
+                            className="w-full h-full snap-start snap-always [scroll-snap-stop:always] relative"
+                        >
+                            {shouldRender ? (
+                                <VideoCard
+                                    video={video}
+                                    isActive={index === activeIndex}
+                                    onUserClick={onUserClick}
+                                />
+                            ) : (
+                                // Lightweight Placeholder
+                                <div className="absolute inset-0 bg-slate-950 flex items-center justify-center">
+                                    <div className="w-8 h-8 rounded-full border-2 border-slate-800 border-t-indigo-500 animate-spin" />
+                                </div>
+                            )}
+                        </div>
+                    );
+                })}
             </div>
         </div>
     );

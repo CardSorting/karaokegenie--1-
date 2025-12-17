@@ -1,393 +1,189 @@
-/* TikTok-Style Karaoke App Styles */
+@import "tailwindcss";
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
+@layer utilities {
+  @keyframes shimmer {
+    0% {
+      background-position: -1000px 0;
+    }
 
-html,
-body,
-#root {
-  height: 100%;
-  overflow: hidden;
-}
-
-body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  background-color: #0f172a;
-  color: white;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-/* App Container */
-.app-container {
-  height: 100%;
-  display: flex;
-  flex-direction: column-reverse;
-  width: 100%;
-  margin: 0 auto;
-  background-color: #0f172a;
-  position: relative;
-}
-
-/* Feed Container - TikTok-style vertical scroll */
-.feed-container {
-  flex: 1;
-  overflow-y: scroll;
-  scroll-snap-type: y mandatory;
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
-  width: 100%;
-  max-width: 500px;
-  /* Constrain feed width on desktop to keep mobile feel */
-  margin: 0 auto;
-  /* Center the feed */
-}
-
-/* ... existing scrollbar hiding ... */
-
-/* Responsive adjustments for desktop */
-@media (min-width: 768px) {
-  .app-container {
-    flex-direction: row;
-    max-width: 1280px;
-    /* Constrain max width of entire app on very large screens */
-    overflow: hidden;
-    /* Ensure no body scroll */
+    100% {
+      background-position: 1000px 0;
+    }
   }
 
-  /* When on desktop, we want the navigation to be on the left (handled in component) 
-     and content on right. */
-}
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
 
-/* Safe area for mobile devices */
-@supports (padding-bottom: env(safe-area-inset-bottom)) {
-  .navigation-bar {
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
-  }
-}
-
-/* Premium Animations & Micro-interactions */
-@keyframes shimmer {
-  0% {
-    background-position: -1000px 0;
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
   }
 
-  100% {
-    background-position: 1000px 0;
-  }
-}
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
 
-@keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes slide-up {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
+  @keyframes slide-down {
+    from {
+      opacity: 0;
+      transform: translateY(-20px);
+    }
 
-@keyframes slide-down {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes pulse-ring {
-  0% {
-    transform: scale(0.8);
-    opacity: 1;
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
-  100% {
-    transform: scale(2.4);
-    opacity: 0;
+  @keyframes pulse-ring {
+    0% {
+      transform: scale(0.8);
+      opacity: 1;
+    }
+
+    100% {
+      transform: scale(2.4);
+      opacity: 0;
+    }
   }
-}
 
-@keyframes glow-pulse {
+  @keyframes glow-pulse {
 
-  0%,
-  100% {
-    box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+    0%,
+    100% {
+      box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+    }
+
+    50% {
+      box-shadow: 0 0 40px rgba(99, 102, 241, 0.8);
+    }
   }
 
-  50% {
-    box-shadow: 0 0 40px rgba(99, 102, 241, 0.8);
+  @keyframes rotate-gradient {
+    0% {
+      background-position: 0% 50%;
+    }
+
+    50% {
+      background-position: 100% 50%;
+    }
+
+    100% {
+      background-position: 0% 50%;
+    }
+  }
+
+  @keyframes bounce-subtle {
+
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+
+    50% {
+      transform: translateY(-4px);
+    }
+  }
+
+  .animate-shimmer {
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.1) 50%, transparent 100%);
+    background-size: 1000px 100%;
+    animation: shimmer 2s infinite;
+  }
+
+  .animate-scale-in {
+    animation: scale-in 0.3s ease-out;
+  }
+
+  .animate-slide-up {
+    animation: slide-up 0.4s ease-out;
+  }
+
+  .animate-slide-down {
+    animation: slide-down 0.4s ease-out;
+  }
+
+  .animate-pulse-ring {
+    animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .animate-glow-pulse {
+    animation: glow-pulse 2s ease-in-out infinite;
+  }
+
+  .animate-rotate-gradient {
+    background-size: 200% 200%;
+    animation: rotate-gradient 3s ease infinite;
+  }
+
+  .animate-bounce-subtle {
+    animation: bounce-subtle 2s ease-in-out infinite;
+  }
+
+  .animate-fade-in {
+    animation: opacity 0.3s ease-out;
   }
 }
 
-@keyframes rotate-gradient {
-  0% {
-    background-position: 0% 50%;
+@layer components {
+  .btn-premium {
+    @apply relative overflow-hidden transition-all duration-300;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
 
-  50% {
-    background-position: 100% 50%;
+  .btn-premium::before {
+    content: '';
+    @apply absolute top-0 -left-full w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-[left] duration-500;
   }
 
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-@keyframes bounce-subtle {
-
-  0%,
-  100% {
-    transform: translateY(0);
+  .btn-premium:hover::before {
+    @apply left-full;
   }
 
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
-/* Utility Animation Classes */
-.animate-shimmer {
-  background: linear-gradient(90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.1) 50%,
-      transparent 100%);
-  background-size: 1000px 100%;
-  animation: shimmer 2s infinite;
-}
-
-.animate-scale-in {
-  animation: scale-in 0.3s ease-out;
-}
-
-.animate-slide-up {
-  animation: slide-up 0.4s ease-out;
-}
-
-.animate-slide-down {
-  animation: slide-down 0.4s ease-out;
-}
-
-.animate-pulse-ring {
-  animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-.animate-glow-pulse {
-  animation: glow-pulse 2s ease-in-out infinite;
-}
-
-.animate-rotate-gradient {
-  background-size: 200% 200%;
-  animation: rotate-gradient 3s ease infinite;
-}
-
-.animate-bounce-subtle {
-  animation: bounce-subtle 2s ease-in-out infinite;
-}
-
-/* Premium Button Hover Effects */
-.btn-premium {
-  position: relative;
-  overflow: hidden;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.btn-premium::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg,
-      transparent,
-      rgba(255, 255, 255, 0.2),
-      transparent);
-  transition: left 0.5s;
-}
-
-.btn-premium:hover::before {
-  left: 100%;
-}
-
-.btn-premium:active {
-  transform: scale(0.98);
-}
-
-/* Glass Morphism Enhancements */
-.glass-enhanced {
-  background: rgba(30, 41, 59, 0.7);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow:
-    0 8px 32px 0 rgba(0, 0, 0, 0.37),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
-}
-
-/* Premium Card Hover Effects */
-.card-premium {
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  transform-style: preserve-3d;
-}
-
-.card-premium:hover {
-  transform: translateY(-8px) scale(1.02);
-  box-shadow:
-    0 20px 60px rgba(0, 0, 0, 0.5),
-    0 0 40px rgba(99, 102, 241, 0.2);
-}
-
-/* Smooth Scroll Behavior */
-html {
-  scroll-behavior: smooth;
-}
-
-/* Focus States for Accessibility */
-*:focus-visible {
-  outline: 2px solid rgba(99, 102, 241, 0.8);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-/* Loading Skeleton */
-.skeleton {
-  background: linear-gradient(90deg,
-      rgba(255, 255, 255, 0.05) 25%,
-      rgba(255, 255, 255, 0.1) 50%,
-      rgba(255, 255, 255, 0.05) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-}
-
-/* Premium Text Effects */
-.text-gradient-premium {
-  background: linear-gradient(135deg,
-      #667eea 0%,
-      #764ba2 25%,
-      #f093fb 50%,
-      #f5576c 75%,
-      #4facfe 100%);
-  background-size: 200% 200%;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  animation: rotate-gradient 5s ease infinite;
-}
-
-/* Stagger Animation for Lists */
-.stagger-item {
-  opacity: 0;
-  animation: slide-up 0.5s ease-out forwards;
-}
-
-.stagger-item:nth-child(1) {
-  animation-delay: 0.05s;
-}
-
-.stagger-item:nth-child(2) {
-  animation-delay: 0.1s;
-}
-
-.stagger-item:nth-child(3) {
-  animation-delay: 0.15s;
-}
-
-.stagger-item:nth-child(4) {
-  animation-delay: 0.2s;
-}
-
-.stagger-item:nth-child(5) {
-  animation-delay: 0.25s;
-}
-
-.stagger-item:nth-child(6) {
-  animation-delay: 0.3s;
-}
-
-.stagger-item:nth-child(7) {
-  animation-delay: 0.35s;
-}
-
-.stagger-item:nth-child(8) {
-  animation-delay: 0.4s;
-}
-
-/* Premium Border Glow */
-.border-glow {
-  position: relative;
-}
-
-.border-glow::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
-  padding: 2px;
-  background: linear-gradient(135deg,
-      rgba(99, 102, 241, 0.5),
-      rgba(139, 92, 246, 0.5),
-      rgba(236, 72, 153, 0.5));
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.border-glow:hover::before {
-  opacity: 1;
-}
-
-/* Responsive Typography */
-@media (max-width: 640px) {
-  .text-responsive-xl {
-    font-size: 2.5rem;
+  .btn-premium:active {
+    @apply scale-95;
   }
 
-  .text-responsive-lg {
-    font-size: 1.5rem;
+  .glass-enhanced {
+    @apply bg-slate-900/70 backdrop-blur-xl border border-white/10;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
   }
-}
 
-/* Performance Optimizations */
-.will-change-transform {
-  will-change: transform;
-}
+  .card-premium {
+    @apply transition-all duration-400;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transform-style: preserve-3d;
+  }
 
-.will-change-opacity {
-  will-change: opacity;
-}
+  .card-premium:hover {
+    @apply -translate-y-2 scale-[1.02];
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(99, 102, 241, 0.2);
+  }
 
-/* Reduced Motion Support */
-@media (prefers-reduced-motion: reduce) {
+  .text-gradient-premium {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #f5576c 75%, #4facfe 100%);
+    background-size: 200% 200%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: rotate-gradient 5s ease infinite;
+  }
 
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .skeleton {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.05) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
   }
 }

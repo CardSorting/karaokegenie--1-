@@ -32,8 +32,8 @@ const Navigation: React.FC<NavigationProps> = ({ currentView, onNavigate }) => {
                             key={view}
                             onClick={() => onNavigate(view)}
                             className={`flex items-center gap-4 px-4 py-3.5 rounded-xl transition-all duration-200 group ${currentView === view
-                                    ? 'bg-indigo-500/10 text-indigo-400'
-                                    : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+                                ? 'bg-indigo-500/10 text-indigo-400'
+                                : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
                                 }`}
                         >
                             <Icon className={`w-6 h-6 ${currentView === view ? 'fill-indigo-500/20' : ''}`} />
@@ -54,7 +54,7 @@ const Navigation: React.FC<NavigationProps> = ({ currentView, onNavigate }) => {
             </div>
 
             {/* Mobile Bottom Bar (Hidden on Desktop) */}
-            <div className="md:hidden z-50 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 pb-safe">
+            <div className="md:hidden z-50 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 pb-[env(safe-area-inset-bottom)]">
                 <nav className="flex justify-around items-center px-2 py-3">
                     {navItems.map(({ view, icon: Icon, label, isSpecial }) => (
                         <button
