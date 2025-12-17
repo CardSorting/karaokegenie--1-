@@ -43,99 +43,93 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
         .map(s => s.imageUrl as string);
 
     return (
-        <div className="h-full flex flex-col bg-slate-950 overflow-hidden animate-fade-in">
-            {/* Immersive Header */}
-            <div className="relative px-6 py-8 md:py-12 border-b border-white/5 bg-slate-950/50 backdrop-blur-xl z-20">
-                <div className="flex items-center justify-between mb-8">
-                    <button
-                        onClick={onBack}
-                        className="glass p-3 rounded-2xl text-white hover:bg-white/10 border border-white/5 transition-all active:scale-90"
-                    >
-                        <ArrowLeft className="w-5 h-5" />
-                    </button>
-                    <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
-                        <span className="text-[10px] font-black tracking-widest text-indigo-400 uppercase">PRO PROFILE</span>
-                    </div>
-                    <div className="w-11" />
-                </div>
-
-                <div className="flex flex-col md:flex-row items-center gap-8 md:items-start text-center md:text-left">
-                    {/* Avatar Treatment */}
-                    <div className="relative group">
-                        <div className="w-28 h-28 md:w-32 md:h-32 rounded-[2.5rem] bg-gradient-premium p-1 shadow-2xl shadow-indigo-500/20 group-hover:rotate-3 transition-transform duration-500">
-                            <div className="w-full h-full rounded-[2.25rem] bg-slate-950 p-1">
-                                {user.avatarUrl ? (
-                                    <img src={user.avatarUrl} alt="" className="w-full h-full rounded-[2rem] object-cover" />
-                                ) : (
-                                    <div className="w-full h-full bg-slate-900 flex items-center justify-center rounded-[2rem]">
-                                        <UserIcon className="w-10 h-10 text-indigo-500" />
-                                    </div>
-                                )}
+        <div className="h-full bg-slate-950 overflow-y-auto animate-fade-in custom-scrollbar">
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 md:py-12">
+                {/* TikTok Style Header */}
+                <div className="flex flex-col space-y-6 mb-12">
+                    <div className="flex items-center gap-5 md:gap-8">
+                        {/* Avatar */}
+                        <div className="relative shrink-0">
+                            <div className="w-24 h-24 md:w-28 md:h-28 rounded-full bg-gradient-premium p-1">
+                                <div className="w-full h-full rounded-full bg-slate-950 p-1">
+                                    {user.avatarUrl ? (
+                                        <img src={user.avatarUrl} alt="" className="w-full h-full rounded-full object-cover" />
+                                    ) : (
+                                        <div className="w-full h-full bg-slate-900 flex items-center justify-center rounded-full">
+                                            <UserIcon className="w-10 h-10 text-slate-500" />
+                                        </div>
+                                    )}
+                                </div>
                             </div>
+                            {isCurrentUser && (
+                                <div className="absolute bottom-0 right-0 bg-indigo-500 p-1.5 rounded-full border-2 border-slate-950">
+                                    <Crown className="w-3 h-3 text-white" />
+                                </div>
+                            )}
                         </div>
-                        {isCurrentUser && (
-                            <div className="absolute -bottom-2 -right-2 glass p-2 rounded-xl border border-white/10 shadow-lg">
-                                <Crown className="w-4 h-4 text-indigo-400" />
-                            </div>
-                        )}
-                    </div>
 
-                    <div className="flex-1 space-y-4">
-                        <div className="space-y-1">
-                            <h2 className="text-4xl md:text-5xl font-black text-white tracking-tighter uppercase leading-none">
+                        {/* Name and Handle */}
+                        <div className="flex-1 min-w-0">
+                            <h2 className="text-xl md:text-2xl font-black text-white truncate mb-1">
                                 {user.displayName}
                             </h2>
-                            <p className="text-sm font-bold text-slate-500 tracking-widest uppercase">@{user.username}</p>
-                        </div>
+                            <p className="text-sm md:text-base font-bold text-slate-400">@{user.username}</p>
 
-                        {/* Stats Row */}
-                        <div className="flex flex-wrap justify-center md:justify-start gap-4 md:gap-8">
-                            <div className="glass px-6 py-3 rounded-2xl border border-white/5">
-                                <p className="text-xl font-black text-white tracking-tight">{videos.length}</p>
-                                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Creations</p>
-                            </div>
-                            <div className="glass px-6 py-3 rounded-2xl border border-white/5">
-                                <p className="text-xl font-black text-white tracking-tight">{formatViewCount(totalViews)}</p>
-                                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Global Reach</p>
-                            </div>
+                            {isCurrentUser && (
+                                <button className="mt-3 px-6 py-1.5 rounded-md bg-white/10 hover:bg-white/15 text-white text-sm font-black transition-colors border border-white/5">
+                                    Edit profile
+                                </button>
+                            )}
                         </div>
-
-                        {user.bio && (
-                            <p className="max-w-md text-xs font-bold text-slate-400 leading-relaxed uppercase tracking-wide">
-                                {user.bio}
-                            </p>
-                        )}
                     </div>
+
+                    {/* Stats Row */}
+                    <div className="flex gap-6 md:gap-8 border-y border-white/5 py-4">
+                        <div className="flex items-baseline gap-1.5">
+                            <span className="text-lg font-black text-white">{videos.length}</span>
+                            <span className="text-sm font-medium text-slate-500">Creations</span>
+                        </div>
+                        <div className="flex items-baseline gap-1.5">
+                            <span className="text-lg font-black text-white">{formatViewCount(totalViews)}</span>
+                            <span className="text-sm font-medium text-slate-500">Reach</span>
+                        </div>
+                    </div>
+
+                    {/* Bio */}
+                    {user.bio ? (
+                        <p className="text-sm md:text-base font-medium text-white/90 leading-relaxed max-w-xl">
+                            {user.bio}
+                        </p>
+                    ) : (
+                        <p className="text-sm text-slate-500 italic">No bio yet.</p>
+                    )}
                 </div>
-            </div>
 
-            {/* Premium Navigation Tabs */}
-            <div className="flex px-4 md:px-8 border-b border-white/5 bg-slate-950/30 backdrop-blur-md sticky top-0 z-10">
-                {[
-                    { id: 'videos', icon: Grid3X3, label: 'FEED' },
-                    { id: 'images', icon: ImageIcon, label: 'ART' },
-                    { id: 'bookmarks', icon: Bookmark, label: 'SAVED', hidden: !isCurrentUser },
-                    { id: 'subscription', icon: Crown, label: 'BILLING', hidden: !isCurrentUser }
-                ].filter(t => !t.hidden).map(tab => (
-                    <button
-                        key={tab.id}
-                        onClick={() => setActiveTab(tab.id as any)}
-                        className={`flex-1 md:flex-none md:px-12 py-5 flex flex-col items-center gap-2 transition-all relative group`}
-                    >
-                        <tab.icon className={`w-4 h-4 transition-colors ${activeTab === tab.id ? 'text-indigo-400' : 'text-slate-600 group-hover:text-slate-400'}`} />
-                        <span className={`text-[9px] font-black tracking-[0.2em] transition-colors ${activeTab === tab.id ? 'text-white' : 'text-slate-600 group-hover:text-slate-400'}`}>
-                            {tab.label}
-                        </span>
-                        {activeTab === tab.id && (
-                            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.5)]" />
-                        )}
-                    </button>
-                ))}
-            </div>
+                {/* TikTok Style Tabs */}
+                <div className="flex border-b border-white/5 mb-6">
+                    {[
+                        { id: 'videos', icon: Grid3X3, label: 'Videos' },
+                        { id: 'images', icon: ImageIcon, label: 'Art' },
+                        { id: 'bookmarks', icon: Bookmark, label: 'Saved', hidden: !isCurrentUser },
+                        { id: 'subscription', icon: Crown, label: 'Billing', hidden: !isCurrentUser }
+                    ].filter(t => !t.hidden).map(tab => (
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id as any)}
+                            className={`flex items-center gap-2 px-6 py-3 transition-all relative group`}
+                        >
+                            <span className={`text-base font-black transition-colors ${activeTab === tab.id ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'}`}>
+                                {tab.label}
+                            </span>
+                            {activeTab === tab.id && (
+                                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-white" />
+                            )}
+                        </button>
+                    ))}
+                </div>
 
-            <div className="flex-1 overflow-y-auto scrollbar-hide px-4 md:px-8 py-8">
-                <div className="max-w-6xl mx-auto min-h-[40vh]">
+                {/* Content Area */}
+                <div className="min-h-[40vh]">
                     {activeTab === 'videos' && (
                         videos.length === 0 ? (
                             <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
@@ -147,28 +141,23 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
                                 </p>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-0.5 md:gap-1">
                                 {videos.map(video => (
                                     <div
                                         key={video.id}
-                                        className="card-agency aspect-[9/16] group cursor-pointer"
+                                        className="relative aspect-[3/4] overflow-hidden cursor-pointer bg-slate-900"
                                         onClick={() => onVideoClick(video)}
                                     >
                                         <div
-                                            className="absolute inset-0 bg-gradient-to-br opacity-40 transition-transform group-hover:scale-110 duration-700"
+                                            className="absolute inset-0 bg-gradient-to-br opacity-60"
                                             style={{
                                                 background: `linear-gradient(135deg, ${getGradient(video.id)[0]} 0%, ${getGradient(video.id)[1]} 100%)`,
                                             }}
                                         />
-                                        <div className="absolute inset-0 glass-dark opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                            <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-xl transform scale-75 group-hover:scale-100 transition-transform duration-300">
-                                                <div className="w-0 h-0 border-t-[6px] border-t-transparent border-l-[10px] border-l-black border-b-[6px] border-b-transparent ml-1" />
-                                            </div>
-                                        </div>
-                                        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
-                                            <div className="flex items-center gap-1 glass px-2 py-1 rounded-lg border border-white/5">
-                                                <Eye className="w-3 h-3 text-indigo-400" />
-                                                <span className="text-[10px] font-black text-white">{formatViewCount(video.viewCount)}</span>
+                                        <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/60 to-transparent">
+                                            <div className="flex items-center gap-1">
+                                                <Eye className="w-3 h-3 text-white" />
+                                                <span className="text-[11px] font-bold text-white">{formatViewCount(video.viewCount)}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -184,11 +173,11 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
                                 <p className="text-xs font-black text-slate-600 tracking-widest uppercase">Gallery Empty</p>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-0.5 md:gap-1">
                                 {allImages.map((src, i) => (
-                                    <div key={i} className="card-agency aspect-square group cursor-pointer">
-                                        <img src={src} alt="" className="w-full h-full object-cover transition-transform group-hover:scale-110 duration-700" />
-                                        <div className="absolute inset-0 bg-indigo-500/20 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                    <div key={i} className="relative aspect-square overflow-hidden cursor-pointer bg-slate-900 group">
+                                        <img src={src} alt="" className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-500" />
+                                        <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity" />
                                     </div>
                                 ))}
                             </div>
@@ -202,21 +191,21 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
                                 <p className="text-xs font-black text-slate-600 tracking-widest uppercase">Nothing saved</p>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-0.5 md:gap-1">
                                 {bookmarkedVideos.map(video => (
                                     <div
                                         key={video.id}
-                                        className="card-agency aspect-[9/16] group cursor-pointer"
+                                        className="relative aspect-[3/4] overflow-hidden cursor-pointer bg-slate-900 group"
                                         onClick={() => onVideoClick(video)}
                                     >
                                         <div
-                                            className="absolute inset-0 bg-gradient-to-br opacity-40 transition-transform group-hover:scale-110 duration-700"
+                                            className="absolute inset-0 bg-gradient-to-br opacity-60"
                                             style={{
                                                 background: `linear-gradient(135deg, ${getGradient(video.id)[0]} 0%, ${getGradient(video.id)[1]} 100%)`,
                                             }}
                                         />
-                                        <div className="absolute inset-0 glass-dark opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                            <Bookmark className="w-8 h-8 text-white fill-white" />
+                                        <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <Bookmark className="w-6 h-6 text-white fill-white" />
                                         </div>
                                     </div>
                                 ))}
@@ -225,7 +214,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
                     )}
 
                     {activeTab === 'subscription' && isCurrentUser && (
-                        <div className="max-w-2xl mx-auto pb-12">
+                        <div className="max-w-4xl mx-auto pb-12">
                             <SubscriptionManagement />
                         </div>
                     )}

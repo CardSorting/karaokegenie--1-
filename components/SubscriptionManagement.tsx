@@ -144,23 +144,25 @@ const SubscriptionManagement: React.FC<SubscriptionManagementProps> = ({ onClose
                 </div>
             )}
 
-            <GlassCard className="p-6">
+            <GlassCard className="p-4 sm:p-6 md:p-8">
                 {/* Subscription Header */}
-                <div className="flex items-start justify-between mb-6">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
                     <div>
                         <div className="flex items-center gap-3 mb-2">
-                            <Crown className={`w-6 h-6 ${tierDisplay.color}`} />
-                            <h3 className={`text-2xl font-black ${tierDisplay.color}`}>
+                            <div className={`p-2 rounded-xl bg-white/5 border border-white/5`}>
+                                <Crown className={`w-6 h-6 ${tierDisplay.color}`} />
+                            </div>
+                            <h3 className={`text-xl sm:text-2xl md:text-3xl font-black uppercase tracking-tighter ${tierDisplay.color}`}>
                                 {tierDisplay.name} Plan
                             </h3>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <span className={`px-3 py-1 rounded-full text-xs font-semibold ${statusDisplay.bg} ${statusDisplay.color}`}>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${statusDisplay.bg} ${statusDisplay.color}`}>
                                 {statusDisplay.text}
                             </span>
                             {subscription.cancelAtPeriodEnd && (
-                                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-500/10 text-yellow-400">
-                                    Cancels on {formatDate(subscription.currentPeriodEnd)}
+                                <span className="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-yellow-500/10 text-yellow-400">
+                                    Expires {formatDate(subscription.currentPeriodEnd)}
                                 </span>
                             )}
                         </div>
@@ -168,27 +170,29 @@ const SubscriptionManagement: React.FC<SubscriptionManagementProps> = ({ onClose
                 </div>
 
                 {/* Subscription Details */}
-                <div className="space-y-4 mb-6">
-                    <div className="flex items-center justify-between p-4 rounded-xl bg-slate-800/50">
+                <div className="space-y-3 mb-8">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between p-4 rounded-2xl bg-slate-900/50 border border-white/5 gap-3">
                         <div className="flex items-center gap-3">
-                            <Calendar className="w-5 h-5 text-slate-400" />
+                            <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center">
+                                <Calendar className="w-5 h-5 text-slate-400" />
+                            </div>
                             <div>
-                                <p className="text-slate-400 text-sm">Current Period</p>
-                                <p className="text-white font-medium">
-                                    {formatDate(subscription.currentPeriodStart)} - {formatDate(subscription.currentPeriodEnd)}
+                                <p className="text-slate-500 text-[10px] font-black uppercase tracking-widest">Current Billing Cycle</p>
+                                <p className="text-white text-sm font-bold">
+                                    {formatDate(subscription.currentPeriodStart)} — {formatDate(subscription.currentPeriodEnd)}
                                 </p>
                             </div>
                         </div>
                     </div>
 
                     {subscription.status === 'active' && !subscription.cancelAtPeriodEnd && (
-                        <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
+                        <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20">
                             <div className="flex items-start gap-3">
-                                <Sparkles className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
+                                <Sparkles className="w-5 h-5 text-indigo-400 shrink-0" />
                                 <div className="flex-1">
-                                    <p className="text-white font-medium mb-1">All Premium Features Active</p>
-                                    <p className="text-slate-400 text-sm">
-                                        You have full access to all {tierDisplay.name.toLowerCase()} features.
+                                    <p className="text-white text-sm font-black uppercase tracking-wide mb-1">Premium Access Active</p>
+                                    <p className="text-indigo-300/60 text-[11px] font-medium leading-relaxed">
+                                        You are currently enjoying all {tierDisplay.name.toLowerCase()} tier benefits and features.
                                     </p>
                                 </div>
                             </div>
@@ -197,32 +201,32 @@ const SubscriptionManagement: React.FC<SubscriptionManagementProps> = ({ onClose
                 </div>
 
                 {/* Actions */}
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                         onClick={handleManageBilling}
-                        className="w-full p-4 rounded-xl bg-slate-800/50 hover:bg-slate-700/50 border border-slate-700/50 hover:border-slate-600/50 transition-all flex items-center justify-between group"
+                        className="w-full p-4 rounded-2xl bg-slate-800/50 hover:bg-slate-700/50 border border-white/5 hover:border-white/10 transition-all flex items-center justify-between group"
                     >
                         <div className="flex items-center gap-3">
-                            <CreditCard className="w-5 h-5 text-slate-400" />
-                            <span className="text-white font-medium">Manage Billing</span>
+                            <CreditCard className="w-5 h-5 text-slate-400 group-hover:text-indigo-400 transition-colors" />
+                            <span className="text-white text-xs font-black tracking-widest uppercase">Billing Portal</span>
                         </div>
-                        <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-white transition-colors" />
+                        <ExternalLink className="w-4 h-4 text-slate-500 group-hover:text-white transition-colors" />
                     </button>
 
                     {subscription.status === 'active' && !subscription.cancelAtPeriodEnd && (
                         <button
                             onClick={() => setShowCancelConfirm(true)}
-                            className="w-full p-4 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 hover:border-red-500/30 transition-all text-red-400 font-medium"
+                            className="w-full p-4 rounded-2xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 hover:border-red-500/30 transition-all text-red-500 text-xs font-black tracking-widest uppercase"
                         >
-                            Cancel Subscription
+                            End Subscription
                         </button>
                     )}
 
                     {subscription.cancelAtPeriodEnd && (
-                        <div className="p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/20">
-                            <p className="text-yellow-400 text-sm text-center">
-                                Your subscription will remain active until {formatDate(subscription.currentPeriodEnd)}.
-                                You can reactivate anytime before then.
+                        <div className="sm:col-span-2 p-4 rounded-2xl bg-yellow-500/5 border border-yellow-500/20">
+                            <p className="text-yellow-500/80 text-[10px] font-black uppercase tracking-widest text-center leading-loose">
+                                Your access remains active until {formatDate(subscription.currentPeriodEnd)}.
+                                <br />Reactivate anytime to keep your benefits.
                             </p>
                         </div>
                     )}
