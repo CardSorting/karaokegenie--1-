@@ -1,7 +1,8 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { Eye, User as UserIcon } from 'lucide-react';
+import { Eye, User as UserIcon, Bookmark } from 'lucide-react';
 import { KaraokeVideo, LyricLine } from '../types';
-import { formatViewCount, incrementViewCount } from '../services/dataService';
+import { formatViewCount, incrementViewCount, bookmarkVideo, removeBookmark, isBookmarked } from '../services/dataService';
+import { useAuth } from '../contexts/AuthContext';
 
 interface VideoCardProps {
     video: KaraokeVideo;
@@ -10,9 +11,39 @@ interface VideoCardProps {
 }
 
 const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) => {
+    const { currentUser } = useAuth();
     const [currentTime, setCurrentTime] = useState(0);
     const [hasCountedView, setHasCountedView] = useState(false);
+    const [bookmarked, setBookmarked] = useState(false);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
+
+    // Check bookmark status
+    useEffect(() => {
+        const checkBookmark = async () => {
+            if (currentUser) {
+                const status = await isBookmarked(currentUser.id, video.id);
+                setBookmarked(status);
+            } else {
+                setBookmarked(false);
+            }
+        };
+        if (isActive) { // Optimization: only check when card becomes active (or visible)
+            checkBookmark();
+        }
+    }, [currentUser, video.id, isActive]);
+
+    const toggleBookmark = async (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!currentUser) return; // Silent fail or TODO: Trigger auth modal
+
+        if (bookmarked) {
+            await removeBookmark(currentUser.id, video.id);
+            setBookmarked(false);
+        } else {
+            await bookmarkVideo(currentUser.id, video.id);
+            setBookmarked(true);
+        }
+    };
 
     // Simulate video playback timer when active
     useEffect(() => {
@@ -51,6 +82,7 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) =
     useEffect(() => {
         setHasCountedView(false);
         setCurrentTime(0);
+        // Bookmark status is reset by the other effect
     }, [video.id]);
 
     // Find current lyric
@@ -126,6 +158,19 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) =
                         </p>
                     )}
                 </div>
+            </div>
+
+            {/* Interaction Buttons (Right Side) */}
+            <div className="absolute right-4 bottom-24 flex flex-col gap-6 items-center z-10">
+                <button
+                    onClick={toggleBookmark}
+                    className="flex flex-col items-center gap-1 group"
+                >
+                    <div className={`p-3 rounded-full bg-black/40 backdrop-blur-md border border-white/10 transition-all ${bookmarked ? 'text-yellow-400 bg-yellow-400/20 border-yellow-400/50' : 'text-white hover:bg-black/60'}`}>
+                        <Bookmark className={`w-6 h-6 ${bookmarked ? 'fill-current' : ''}`} />
+                    </div>
+                    <span className="text-white text-xs font-medium shadow-black drop-shadow-md">Save</span>
+                </button>
             </div>
 
             {/* Bottom Info Overlay */}

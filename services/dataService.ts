@@ -10,7 +10,9 @@ import {
     query,
     where,
     orderBy,
-    limit
+    limit,
+    setDoc,
+    deleteDoc
 } from 'firebase/firestore';
 import { User, KaraokeVideo } from '../types';
 
@@ -120,3 +122,60 @@ export const formatViewCount = (count: number): string => {
     return count.toString();
 };
 
+// Bookmarks
+export const bookmarkVideo = async (userId: string, videoId: string): Promise<void> => {
+    try {
+        const bookmarkRef = doc(db, USERS_COLLECTION, userId, 'bookmarks', videoId);
+        await setDoc(bookmarkRef, {
+            videoId,
+            createdAt: Date.now()
+        });
+    } catch (error) {
+        console.error("Error bookmarking video: ", error);
+    }
+};
+
+export const removeBookmark = async (userId: string, videoId: string): Promise<void> => {
+    try {
+        const bookmarkRef = doc(db, USERS_COLLECTION, userId, 'bookmarks', videoId);
+        await deleteDoc(bookmarkRef);
+    } catch (error) {
+        console.error("Error removing bookmark: ", error);
+    }
+};
+
+export const isBookmarked = async (userId: string, videoId: string): Promise<boolean> => {
+    try {
+        const bookmarkRef = doc(db, USERS_COLLECTION, userId, 'bookmarks', videoId);
+        const docSnap = await getDoc(bookmarkRef);
+        return docSnap.exists();
+    } catch (error) {
+        return false;
+    }
+};
+
+export const getBookmarkedVideos = async (userId: string): Promise<KaraokeVideo[]> => {
+    try {
+        const bookmarksRef = collection(db, USERS_COLLECTION, userId, 'bookmarks');
+        const q = query(bookmarksRef, orderBy('createdAt', 'desc'));
+        const querySnapshot = await getDocs(q);
+
+        const videoIds = querySnapshot.docs.map(doc => doc.id);
+
+        if (videoIds.length === 0) return [];
+
+        const videos = await Promise.all(videoIds.map(async (vid) => {
+            const vRef = doc(db, VIDEOS_COLLECTION, vid);
+            const vSnap = await getDoc(vRef);
+            if (vSnap.exists()) {
+                return { id: vSnap.id, ...vSnap.data() } as KaraokeVideo;
+            }
+            return null;
+        }));
+
+        return videos.filter(v => v !== null) as KaraokeVideo[];
+    } catch (error) {
+        console.error("Error getting bookmarked videos: ", error);
+        return [];
+    }
+};

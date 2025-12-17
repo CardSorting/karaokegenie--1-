@@ -13,7 +13,7 @@ export const generateBackgroundImage = async (prompt: string, aspectRatio: strin
     model: 'gemini-3-pro-image-preview',
     contents: { parts: [{ text: PROMPTS.IMAGE_GENERATION(prompt) }] },
     config: {
-        imageConfig: { imageSize: '1K', aspectRatio: aspectRatio as any }
+      imageConfig: { imageSize: '1K', aspectRatio: aspectRatio as any }
     }
   });
 
@@ -25,7 +25,7 @@ export const generateBackgroundImage = async (prompt: string, aspectRatio: strin
 export const generateLrcFromAudio = async (audioBase64: string, mimeType: string): Promise<string> => {
   const ai = getClient();
   const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3-flash-preview',
     contents: {
       parts: [
         { text: PROMPTS.LYRICS_TRANSCRIPTION },
@@ -51,16 +51,16 @@ export const generateStoryboardFromAudio = async (audioBase64: string, mimeType:
       ]
     },
     config: {
-        systemInstruction: PROMPTS.STORYBOARD_SYSTEM,
-        responseMimeType: "application/json",
-        responseSchema: STORYBOARD_SCHEMA
+      systemInstruction: PROMPTS.STORYBOARD_SYSTEM,
+      responseMimeType: "application/json",
+      responseSchema: STORYBOARD_SCHEMA
     }
   });
 
   try {
-      return JSON.parse(response.text || "[]");
+    return JSON.parse(response.text || "[]");
   } catch (e) {
-      console.error("Failed to parse storyboard JSON", e);
-      return [];
+    console.error("Failed to parse storyboard JSON", e);
+    return [];
   }
 };

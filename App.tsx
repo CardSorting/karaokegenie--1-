@@ -15,6 +15,7 @@ import { parseLrc, formatTime } from './utils/lrcParser';
 import { fileToBase64, extractBase64Data } from './utils/fileUtils';
 import { generateBackgroundImage, generateLrcFromAudio, generateStoryboardFromAudio } from './services/geminiService';
 import { addVideo, getVideos, getUserVideos } from './services/dataService';
+import { uploadAudio, uploadImageFromUrl } from './services/storageService';
 import { LyricLine, RecorderState, Scene, AppStep, ProcessingState, AspectRatio, AppView, KaraokeVideo } from './types';
 import { ART_STYLES } from './config/constants';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
@@ -255,28 +256,52 @@ const AppContent: React.FC = () => {
         await startProcessing(file);
     };
 
+    // ... inside AppContent ...
+
     const handlePublish = async () => {
         // Add video to feed
         if (audioFile && parsedLyrics.length > 0 && currentUser) {
-            await addVideo({
-                userId: currentUser.id,
-                user: currentUser,
-                audioUrl: audioSrc || '',
-                thumbnailUrl: null,
-                title: audioFile.name.replace(/\.[^/.]+$/, ''),
-                lyrics: parsedLyrics,
-                scenes: scenes,
-                duration: duration || 30,
-                genre: 'Pop' // Default genre for now
-            });
+            try {
+                // Upload audio to specific path for user
+                const downloadUrl = await uploadAudio(audioFile, currentUser.id);
 
-            // Reset and go to feed
-            setCurrentStep('upload');
-            setAudioSrc(null);
-            setAudioFile(null);
-            setLrcContent('');
-            setScenes([]);
-            handleNavigate('feed');
+                // Upload scene images
+                const processedScenes = await Promise.all(scenes.map(async (scene) => {
+                    if (scene.imageUrl && scene.imageUrl.startsWith('data:')) {
+                        try {
+                            const imageUrl = await uploadImageFromUrl(scene.imageUrl, currentUser.id);
+                            return { ...scene, imageUrl };
+                        } catch (err) {
+                            console.error(`Failed to upload image for scene ${scene.id}`, err);
+                            return scene; // Keep original (broken) URL or handle differently
+                        }
+                    }
+                    return scene;
+                }));
+
+                await addVideo({
+                    userId: currentUser.id,
+                    user: currentUser,
+                    audioUrl: downloadUrl, // Use the persistent URL
+                    thumbnailUrl: processedScenes.length > 0 ? processedScenes[0].imageUrl : null,
+                    title: audioFile.name.replace(/\.[^/.]+$/, ''),
+                    lyrics: parsedLyrics,
+                    scenes: processedScenes,
+                    duration: duration || 30,
+                    genre: 'Pop' // Default genre for now
+                });
+
+                // Reset and go to feed
+                setCurrentStep('upload');
+                setAudioSrc(null);
+                setAudioFile(null);
+                setLrcContent('');
+                setScenes([]);
+                handleNavigate('feed');
+            } catch (error) {
+                console.error("Failed to publish video:", error);
+                setErrorMsg("Failed to upload video. Please try again.");
+            }
         } else if (!currentUser) {
             setIsAuthModalOpen(true);
         }
