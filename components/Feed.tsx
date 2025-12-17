@@ -1,10 +1,12 @@
 import React, { useEffect } from 'react';
 import { KaraokeVideo } from '../types';
 import VideoCard from './VideoCard';
+import VideoSkeleton from './VideoSkeleton';
 import { useIntersectionObserver } from '../hooks/useIntersectionObserver';
 
 interface FeedProps {
     videos: KaraokeVideo[];
+    loading?: boolean;
     initialVideoId?: string | null;
     onUserClick: (userId: string) => void;
     onBack?: () => void;
@@ -14,6 +16,7 @@ interface FeedProps {
 
 const Feed: React.FC<FeedProps> = ({
     videos,
+    loading,
     initialVideoId,
     onUserClick,
     onBack,
@@ -69,54 +72,75 @@ const Feed: React.FC<FeedProps> = ({
         }
     }, [activeIndex, videos.length, loadMore, hasMore]);
 
+    // Initial Loading State
+    if (loading && videos.length === 0) {
+        return (
+            <div className="h-full w-full max-w-[500px] mx-auto bg-slate-950 overflow-hidden">
+                <div className="h-full snap-start"><VideoSkeleton /></div>
+                <div className="h-full snap-start opacity-50"><VideoSkeleton /></div>
+                <div className="h-full snap-start opacity-20"><VideoSkeleton /></div>
+            </div>
+        );
+    }
+
     if (videos.length === 0) {
         return (
-            <div className="h-full flex flex-col items-center justify-center text-white/60 relative gap-4">
+            <div className="h-full flex flex-col items-center justify-center text-white/60 relative gap-8 p-12 text-center animate-scale-in max-w-lg mx-auto">
                 {onBack && (
                     <button
                         onClick={onBack}
-                        className="absolute top-4 left-4 z-50 bg-black/50 p-2 rounded-full text-white hover:bg-black/70"
+                        className="absolute top-8 left-8 z-50 glass p-3 rounded-2xl text-white hover:bg-white/10 border border-white/10 transition-all active:scale-90"
                     >
-                        ← Back
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5" /><path d="M12 19l-7-7 7-7" /></svg>
                     </button>
                 )}
-                <p>No videos found.</p>
-                <div className="flex gap-4">
-                    <button
-                        onClick={async () => {
-                            const { seedDatabase } = await import('../services/seedService');
-                            const success = await seedDatabase();
-                            if (success) window.location.reload();
-                        }}
-                        className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium"
-                    >
-                        Seed Database (Dev)
-                    </button>
+
+                <div className="space-y-6">
+                    <div className="w-24 h-24 rounded-[2rem] bg-gradient-premium mx-auto flex items-center justify-center shadow-2xl shadow-indigo-500/20 rotate-3 animate-float">
+                        <svg className="w-12 h-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                    </div>
+
+                    <div className="space-y-2">
+                        <h3 className="text-3xl font-black text-white tracking-tighter uppercase">No Magic Found</h3>
+                        <p className="max-w-[280px] mx-auto text-xs font-bold text-slate-500 tracking-widest leading-loose">YOU'RE WITNESSING THE START OF SOMETHING BIG. BE THE FIRST TO CREATE A MASTERPIECE.</p>
+                    </div>
                 </div>
+
+                <button
+                    onClick={async () => {
+                        const { seedDatabase } = await import('../services/seedService');
+                        const success = await seedDatabase();
+                        if (success) window.location.reload();
+                    }}
+                    className="btn-premium px-10 py-5 text-white rounded-[1.5rem] text-xs font-black tracking-[0.2em] shadow-2xl shadow-indigo-500/20 uppercase"
+                >
+                    Initialize Feed
+                </button>
             </div>
         );
     }
 
     // Virtualization / Windowing logic
-    const RENDER_WINDOW = 1; // Render active +/- 1 item fully
+    const RENDER_WINDOW = 1;
 
     return (
-        <div className="relative h-full w-full">
+        <div className="relative h-full w-full bg-slate-950 overflow-hidden">
             {onBack && (
                 <button
                     onClick={onBack}
-                    className="absolute top-4 left-4 z-[60] bg-black/20 backdrop-blur-md p-2 rounded-full text-white hover:bg-black/40 transition-all border border-white/10"
+                    className="absolute top-8 left-8 z-[100] glass p-3 rounded-2xl text-white hover:bg-white/10 border border-white/5 shadow-2xl transition-all active:scale-90 pointer-events-auto"
                 >
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5" /><path d="M12 19l-7-7 7-7" /></svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5" /><path d="M12 19l-7-7 7-7" /></svg>
                 </button>
             )}
 
             <div
                 ref={containerRef}
-                className="absolute inset-0 w-full h-full overflow-y-auto snap-y snap-mandatory scrollbar-hide scroll-smooth max-w-[500px] mx-auto [&::-webkit-scrollbar]:hidden overscroll-y-contain"
+                className="absolute inset-0 w-full h-full overflow-y-auto snap-y snap-mandatory scrollbar-hide scroll-smooth max-w-[500px] mx-auto [&::-webkit-scrollbar]:hidden overscroll-y-contain bg-slate-950 border-x border-white/5"
             >
                 {videos.map((video, index) => {
-                    // Determine if we should render full content
                     const shouldRender = Math.abs(activeIndex - index) <= RENDER_WINDOW;
 
                     return (
@@ -132,18 +156,15 @@ const Feed: React.FC<FeedProps> = ({
                                     onUserClick={onUserClick}
                                 />
                             ) : (
-                                // Lightweight Placeholder
-                                <div className="absolute inset-0 bg-slate-950 flex items-center justify-center">
-                                    <div className="w-8 h-8 rounded-full border-2 border-slate-800 border-t-indigo-500 animate-spin" />
-                                </div>
+                                <VideoSkeleton />
                             )}
                         </div>
                     );
                 })}
-                {/* Loading Indicator at bottom */}
+
                 {hasMore && (
-                    <div className="w-full h-24 snap-start flex items-center justify-center">
-                        <div className="w-6 h-6 rounded-full border-2 border-white/20 border-t-white animate-spin" />
+                    <div className="w-full h-full snap-start">
+                        <VideoSkeleton />
                     </div>
                 )}
             </div>

@@ -132,47 +132,60 @@ const AppContent: React.FC = () => {
 
             <main className="flex-1 relative w-full h-full overflow-hidden bg-slate-950">
                 {currentView === 'feed' && (
-                    <Feed
-                        videos={mainFeed.videos}
-                        onUserClick={handleUserClick}
-                        loadMore={mainFeed.loadMore}
-                        hasMore={mainFeed.hasMore}
-                    />
+                    <div className="h-full w-full animate-fade-in">
+                        <Feed
+                            videos={mainFeed.videos}
+                            loading={mainFeed.loading}
+                            onUserClick={handleUserClick}
+                            loadMore={mainFeed.loadMore}
+                            hasMore={mainFeed.hasMore}
+                        />
+                    </div>
                 )}
 
                 {currentView === 'user_feed' && (
-                    <Feed
-                        videos={staticVideos}
-                        initialVideoId={initialVideoId}
-                        onUserClick={handleUserClick}
-                        onBack={() => setCurrentView('discovery')}
-                    />
+                    <div className="h-full w-full animate-fade-in">
+                        <Feed
+                            videos={staticVideos}
+                            initialVideoId={initialVideoId}
+                            onUserClick={handleUserClick}
+                            onBack={() => setCurrentView('discovery')}
+                        />
+                    </div>
                 )}
 
                 {currentView === 'discovery' && (
-                    <DiscoveryPage
-                        onVideoClick={handleDiscoveryVideoClick}
-                    />
+                    <div className="h-full w-full animate-slide-up">
+                        <DiscoveryPage
+                            onVideoClick={handleDiscoveryVideoClick}
+                        />
+                    </div>
                 )}
 
                 {currentView === 'profile' && profileUserId && (
-                    <ProfilePage
-                        userId={profileUserId}
-                        onBack={handleBackFromProfile}
-                        onVideoClick={handleVideoClick}
-                    />
+                    <div className="h-full w-full animate-fade-in">
+                        <ProfilePage
+                            userId={profileUserId}
+                            onBack={handleBackFromProfile}
+                            onVideoClick={handleVideoClick}
+                        />
+                    </div>
                 )}
 
                 {currentView === 'create' && (
-                    <CreateStudio
-                        onBack={() => setCurrentView('feed')}
-                        onPublishSuccess={() => handleNavigate('feed')}
-                        onAuthRequest={() => setIsAuthModalOpen(true)}
-                    />
+                    <div className="h-full w-full animate-slide-up">
+                        <CreateStudio
+                            onBack={() => setCurrentView('feed')}
+                            onPublishSuccess={() => handleNavigate('feed')}
+                            onAuthRequest={() => setIsAuthModalOpen(true)}
+                        />
+                    </div>
                 )}
 
                 {currentView === 'pricing' && (
-                    <PricingPage onBack={() => handleNavigate('feed')} />
+                    <div className="h-full w-full animate-scale-in">
+                        <PricingPage onBack={() => handleNavigate('feed')} />
+                    </div>
                 )}
             </main>
         </div>
