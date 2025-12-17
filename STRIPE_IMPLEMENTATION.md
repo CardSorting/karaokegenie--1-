@@ -2,7 +2,7 @@
 
 ## ✅ What's Been Completed
 
-The Stripe payment integration for KaraokeGenie is **95% complete**. Here's what has been implemented:
+The Stripe payment integration for DreamBeesAI is **95% complete**. Here's what has been implemented:
 
 ### 🎨 Frontend Components (100% Complete)
 

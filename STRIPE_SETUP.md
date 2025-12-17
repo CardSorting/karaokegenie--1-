@@ -1,6 +1,6 @@
 # Stripe Integration Setup Guide
 
-This guide will help you complete the Stripe payment integration for KaraokeGenie.
+This guide will help you complete the Stripe payment integration for DreamBeesAI.
 
 ## Overview
 
@@ -107,7 +107,7 @@ firebase deploy --only functions
    - Go to https://dashboard.stripe.com/test/webhooks
    - Click "Add endpoint"
    - Endpoint URL: `https://us-central1-dreambeebee.cloudfunctions.net/stripeWebhook`
-   - Description: `KaraokeGenie Subscription Events`
+   - Description: `DreamBeesAI Subscription Events`
    - Select events to listen to:
      - `checkout.session.completed`
      - `customer.subscription.created`

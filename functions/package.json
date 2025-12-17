@@ -1,5 +1,5 @@
 {
-  "name": "karaokegenie-functions",
+  "name": "dreambeesai-functions",
   "version": "1.0.0",
   "description": "Firebase Cloud Functions for Stripe payment integration",
   "scripts": {
@@ -28,4 +28,3 @@
   },
   "private": true
 }
-

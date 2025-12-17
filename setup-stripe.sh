@@ -1,9 +1,9 @@
 #!/bin/bash
 
 # Stripe Setup Helper Script
-# This script helps you configure Stripe for KaraokeGenie
+# This script helps you configure Stripe for DreamBeesAI
 
-echo "🎤 KaraokeGenie Stripe Setup Helper"
+echo "🎤 DreamBeesAI Stripe Setup Helper"
 echo "===================================="
 echo ""
 

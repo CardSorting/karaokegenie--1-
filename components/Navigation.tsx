@@ -26,7 +26,7 @@ const Navigation: React.FC<NavigationProps> = ({ currentView, onNavigate }) => {
                             <PlusSquare className="w-6 h-6 text-white" />
                         </div>
                         <h1 className="text-xl font-black tracking-tighter text-white">
-                            KARAOKE<span className="text-indigo-400">GENIE</span>
+                            DREAMBEES<span className="text-indigo-400">AI</span>
                         </h1>
                     </div>
                 </div>

@@ -203,7 +203,7 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                             Choose Your Plan
                         </h2>
                         <p className="text-slate-300 max-w-sm mx-auto text-sm md:text-lg leading-relaxed px-2">
-                            Unlock the full power of KaraokeGenie with plans designed for every creator.
+                            Unlock the full power of DreamBeesAI with plans designed for every creator.
                         </p>
                     </div>
                 </div>

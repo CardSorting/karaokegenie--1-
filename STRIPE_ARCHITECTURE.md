@@ -379,7 +379,7 @@ Try Payment Operation
 ## File Structure
 
 ```
-karaokegenie/
+dreambeesai/
 ├── components/
 │   ├── PricingPage.tsx              # Main pricing UI
 │   ├── SubscriptionManagement.tsx   # Subscription controls
