@@ -87,7 +87,7 @@ const Feed: React.FC<FeedProps> = ({ videos, initialVideoId, onUserClick, onBack
 
     if (videos.length === 0) {
         return (
-            <div className="h-full flex items-center justify-center text-white/60 relative">
+            <div className="h-full flex flex-col items-center justify-center text-white/60 relative gap-4">
                 {onBack && (
                     <button
                         onClick={onBack}
@@ -97,6 +97,16 @@ const Feed: React.FC<FeedProps> = ({ videos, initialVideoId, onUserClick, onBack
                     </button>
                 )}
                 <p>No videos found.</p>
+                <button
+                    onClick={async () => {
+                        const { seedDatabase } = await import('../services/seedService');
+                        const success = await seedDatabase();
+                        if (success) window.location.reload();
+                    }}
+                    className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium"
+                >
+                    Seed Database (Dev)
+                </button>
             </div>
         );
     }

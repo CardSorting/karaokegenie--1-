@@ -9,16 +9,21 @@ import Feed from './components/Feed';
 import ProfilePage from './components/ProfilePage';
 import Navigation from './components/Navigation';
 import DiscoveryPage from './components/DiscoveryPage';
+import AuthModal from './components/AuthModal';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { parseLrc, formatTime } from './utils/lrcParser';
 import { fileToBase64, extractBase64Data } from './utils/fileUtils';
 import { generateBackgroundImage, generateLrcFromAudio, generateStoryboardFromAudio } from './services/geminiService';
-import { currentUser, addVideo, getVideos, getUserVideos } from './services/dataService';
+import { addVideo, getVideos, getUserVideos } from './services/dataService';
 import { LyricLine, RecorderState, Scene, AppStep, ProcessingState, AspectRatio, AppView, KaraokeVideo } from './types';
 import { ART_STYLES } from './config/constants';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 
-const App: React.FC = () => {
+const AppContent: React.FC = () => {
     // --- State & Hooks ---
+    const { currentUser } = useAuth();
+    const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
     const {
         audioRef, analyser, isPlaying, currentTime, duration,
         seek, initAudioSystem, sourceNodeRef, audioContext, togglePlay
@@ -70,8 +75,10 @@ const App: React.FC = () => {
 
     useEffect(() => {
         if (currentView === 'feed') {
-            setFeedVideos(getVideos());
-            setInitialVideoId(null);
+            getVideos().then(videos => {
+                setFeedVideos(videos);
+                setInitialVideoId(null);
+            });
         }
     }, [currentView]);
 
@@ -123,7 +130,28 @@ const App: React.FC = () => {
     };
 
     const handleNavigate = (view: AppView) => {
-        if (view === 'profile') {
+        // Protect restricted routes
+        if ((view === 'create' || view === 'profile') && !currentUser) {
+            // For profile, allow viewing other users, but "profile" tab usually implies "My Profile"
+            // If viewing own profile via tab:
+            if (view === 'profile') {
+                // Determine if this is a navigation click (My Profile) or handleUserClick (Public Profile)
+                // Navigation click passes 'profile'.
+                // If not logged in, show auth modal
+                if (!currentUser) {
+                    setIsAuthModalOpen(true);
+                    return;
+                }
+                setProfileUserId(currentUser.id);
+            } else if (view === 'create') {
+                if (!currentUser) {
+                    setIsAuthModalOpen(true);
+                    return;
+                }
+            }
+        }
+
+        if (view === 'profile' && currentUser) {
             setProfileUserId(currentUser.id);
         }
         setCurrentView(view);
@@ -147,19 +175,21 @@ const App: React.FC = () => {
         setCurrentView('discovery');
     };
 
-    const handleVideoClick = (video: KaraokeVideo) => {
+    const handleVideoClick = async (video: KaraokeVideo) => {
         // When clicking a video on profile, switch to feed view but with user's videos
-        setFeedVideos(getUserVideos(video.userId));
+        const videos = await getUserVideos(video.userId);
+        setFeedVideos(videos);
         setInitialVideoId(video.id);
         setCurrentView('user_feed');
     };
 
-    const handleDiscoveryVideoClick = (video: KaraokeVideo) => {
+    const handleDiscoveryVideoClick = async (video: KaraokeVideo) => {
         // When clicking a video on discovery, switch to feed with ALL videos (implied) or just that one?
         // Let's assume we want to see that video in context of "feed" but maybe just that specific video for now?
         // Or better: load the feed but start at that video.
         // Since getVideos() returns everything, we can just use the main feed but jump to index.
-        setFeedVideos(getVideos());
+        const videos = await getVideos();
+        setFeedVideos(videos);
         setInitialVideoId(video.id);
         setCurrentView('user_feed'); // Re-using user_feed view logic for "Single Context" feed for now, or add 'discovery_feed'
         // Actually, 'user_feed' logic allows going back. Let's reuse it but with a "Back to Discovery" context if possible.
@@ -225,10 +255,10 @@ const App: React.FC = () => {
         await startProcessing(file);
     };
 
-    const handlePublish = () => {
+    const handlePublish = async () => {
         // Add video to feed
-        if (audioFile && parsedLyrics.length > 0) {
-            addVideo({
+        if (audioFile && parsedLyrics.length > 0 && currentUser) {
+            await addVideo({
                 userId: currentUser.id,
                 user: currentUser,
                 audioUrl: audioSrc || '',
@@ -247,6 +277,8 @@ const App: React.FC = () => {
             setLrcContent('');
             setScenes([]);
             handleNavigate('feed');
+        } else if (!currentUser) {
+            setIsAuthModalOpen(true);
         }
     };
 
@@ -387,6 +419,8 @@ const App: React.FC = () => {
                 </div>
             )}
 
+            <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
+
             {/* Main Content */}
             {currentView === 'feed' && (
                 <Feed
@@ -426,6 +460,14 @@ const App: React.FC = () => {
                 onNavigate={handleNavigate}
             />
         </div>
+    );
+};
+
+const App: React.FC = () => {
+    return (
+        <AuthProvider>
+            <AppContent />
+        </AuthProvider>
     );
 };
 

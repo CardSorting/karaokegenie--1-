@@ -14,11 +14,15 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
     const [videos, setVideos] = useState<KaraokeVideo[]>([]);
 
     useEffect(() => {
-        const userData = getUser(userId);
-        if (userData) {
-            setUser(userData);
-            setVideos(getUserVideos(userId));
-        }
+        const loadData = async () => {
+            const userData = await getUser(userId);
+            if (userData) {
+                setUser(userData);
+                const userVideos = await getUserVideos(userId);
+                setVideos(userVideos);
+            }
+        };
+        loadData();
     }, [userId]);
 
     if (!user) {
