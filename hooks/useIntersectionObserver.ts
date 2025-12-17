@@ -4,12 +4,14 @@ interface UseIntersectionObserverProps {
     threshold?: number | number[];
     root?: Element | Document | null;
     rootMargin?: string;
+    dependencies?: any[];
 }
 
 export const useIntersectionObserver = ({
     threshold = 0.6,
     root = null,
     rootMargin = '0px',
+    dependencies = []
 }: UseIntersectionObserverProps = {}) => {
     const [activeIndex, setActiveIndex] = useState(0);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -44,7 +46,7 @@ export const useIntersectionObserver = ({
         return () => {
             observerRef.current?.disconnect();
         };
-    }, [root, rootMargin, threshold]); // Note: dependency on children changing isn't handled here automatically unless parent re-renders and key changes or similar. 
+    }, [root, rootMargin, threshold, ...dependencies]); // Re-run when dependencies change 
     // In Feed, 'videos' change triggers re-run usually. 
     // Optimization: Expose a method to re-observe if children change dynamically.
 

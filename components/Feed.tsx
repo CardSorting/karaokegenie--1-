@@ -8,12 +8,22 @@ interface FeedProps {
     initialVideoId?: string | null;
     onUserClick: (userId: string) => void;
     onBack?: () => void;
+    loadMore?: () => void;
+    hasMore?: boolean;
 }
 
-const Feed: React.FC<FeedProps> = ({ videos, initialVideoId, onUserClick, onBack }) => {
+const Feed: React.FC<FeedProps> = ({
+    videos,
+    initialVideoId,
+    onUserClick,
+    onBack,
+    loadMore,
+    hasMore
+}) => {
     // Custom hook handles observation logic
     const { containerRef, activeIndex, setActiveIndex } = useIntersectionObserver({
-        threshold: 0.6
+        threshold: 0.6,
+        dependencies: [videos.length]
     });
 
     // Jump to initial video if specified
@@ -29,7 +39,7 @@ const Feed: React.FC<FeedProps> = ({ videos, initialVideoId, onUserClick, onBack
                 }
             }
         }
-    }, [initialVideoId, videos, setActiveIndex]); // Add proper deps
+    }, [initialVideoId, videos, setActiveIndex]);
 
     // Keyboard navigation
     useEffect(() => {
@@ -51,6 +61,13 @@ const Feed: React.FC<FeedProps> = ({ videos, initialVideoId, onUserClick, onBack
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [activeIndex]);
+
+    // Infinite Scroll Logic
+    useEffect(() => {
+        if (loadMore && hasMore && activeIndex >= videos.length - 3) {
+            loadMore();
+        }
+    }, [activeIndex, videos.length, loadMore, hasMore]);
 
     if (videos.length === 0) {
         return (
@@ -81,7 +98,6 @@ const Feed: React.FC<FeedProps> = ({ videos, initialVideoId, onUserClick, onBack
     }
 
     // Virtualization / Windowing logic
-    // We render placeholders for items far from the active index to save memory/DOM weight
     const RENDER_WINDOW = 1; // Render active +/- 1 item fully
 
     return (
@@ -124,6 +140,12 @@ const Feed: React.FC<FeedProps> = ({ videos, initialVideoId, onUserClick, onBack
                         </div>
                     );
                 })}
+                {/* Loading Indicator at bottom */}
+                {hasMore && (
+                    <div className="w-full h-24 snap-start flex items-center justify-center">
+                        <div className="w-6 h-6 rounded-full border-2 border-white/20 border-t-white animate-spin" />
+                    </div>
+                )}
             </div>
         </div>
     );

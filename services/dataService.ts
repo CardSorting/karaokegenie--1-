@@ -12,7 +12,8 @@ import {
     orderBy,
     limit,
     setDoc,
-    deleteDoc
+    deleteDoc,
+    startAfter
 } from 'firebase/firestore';
 import { User, KaraokeVideo } from '../types';
 
@@ -24,26 +25,42 @@ const USERS_COLLECTION = 'users';
 // Temporary fallback user removed in favor of AuthContext
 // export const currentUser = ...
 
-// Get all videos for feed
-export const getVideos = async (genre: string = 'All'): Promise<KaraokeVideo[]> => {
+// Get videos for feed with pagination
+export const getVideos = async (
+    genre: string = 'All',
+    lastDoc: any = null,
+    pageSize: number = 10
+): Promise<{ videos: KaraokeVideo[], lastVisible: any }> => {
     try {
         let q;
         const videosRef = collection(db, VIDEOS_COLLECTION);
+        const constraints: any[] = [orderBy('createdAt', 'desc')];
 
         if (genre !== 'All') {
-            q = query(videosRef, where('genre', '==', genre), orderBy('createdAt', 'desc'));
-        } else {
-            q = query(videosRef, orderBy('createdAt', 'desc'));
+            constraints.push(where('genre', '==', genre));
         }
 
+        if (lastDoc) {
+            constraints.push(startAfter(lastDoc)); // You need to import startAfter
+        }
+
+        constraints.push(limit(pageSize));
+
+        q = query(videosRef, ...constraints);
+
         const querySnapshot = await getDocs(q);
-        return querySnapshot.docs.map(doc => ({
+        const videos = querySnapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data() as any
         } as KaraokeVideo));
+
+        return {
+            videos,
+            lastVisible: querySnapshot.docs[querySnapshot.docs.length - 1] || null
+        };
     } catch (error) {
         console.error("Error getting videos: ", error);
-        return [];
+        return { videos: [], lastVisible: null };
     }
 };
 

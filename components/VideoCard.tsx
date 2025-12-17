@@ -1,8 +1,9 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React from 'react';
 import { Eye, User as UserIcon, Bookmark, Share2 } from 'lucide-react';
-import { KaraokeVideo, LyricLine } from '../types';
-import { formatViewCount, incrementViewCount, bookmarkVideo, removeBookmark, isBookmarked } from '../services/dataService';
-import { useAuth } from '../contexts/AuthContext';
+import { KaraokeVideo } from '../types';
+import { formatViewCount } from '../services/dataService';
+import { useVideoActions } from '../hooks/useVideoActions';
+import { useVideoPlayback } from '../hooks/useVideoPlayback';
 
 interface VideoCardProps {
     video: KaraokeVideo;
@@ -11,115 +12,15 @@ interface VideoCardProps {
 }
 
 const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) => {
-    const { currentUser } = useAuth();
-    const [currentTime, setCurrentTime] = useState(0);
-    const [hasCountedView, setHasCountedView] = useState(false);
-    const [bookmarked, setBookmarked] = useState(false);
-    const [showShareToast, setShowShareToast] = useState(false);
-    const intervalRef = useRef<NodeJS.Timeout | null>(null);
-
-    // Check bookmark status
-    useEffect(() => {
-        const checkBookmark = async () => {
-            if (currentUser) {
-                const status = await isBookmarked(currentUser.id, video.id);
-                setBookmarked(status);
-            } else {
-                setBookmarked(false);
-            }
-        };
-        if (isActive) { // Optimization: only check when card becomes active (or visible)
-            checkBookmark();
-        }
-    }, [currentUser, video.id, isActive]);
-
-    const toggleBookmark = async (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (!currentUser) return; // Silent fail or TODO: Trigger auth modal
-
-        if (bookmarked) {
-            await removeBookmark(currentUser.id, video.id);
-            setBookmarked(false);
-        } else {
-            await bookmarkVideo(currentUser.id, video.id);
-            setBookmarked(true);
-        }
-    };
-
-    const handleShare = async (e: React.MouseEvent) => {
-        e.stopPropagation();
-
-        // Create share URL - for now use current origin with video ID
-        const shareUrl = `${window.location.origin}?video=${video.id}`;
-        const shareData = {
-            title: video.title,
-            text: `Check out this karaoke video: ${video.title} by @${video.user.username}`,
-            url: shareUrl,
-        };
-
-        try {
-            // Use native share API if available (mobile, some desktop browsers)
-            if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
-                await navigator.share(shareData);
-            } else {
-                // Fallback: copy link to clipboard
-                await navigator.clipboard.writeText(shareUrl);
-                setShowShareToast(true);
-                setTimeout(() => setShowShareToast(false), 2000);
-            }
-        } catch (err) {
-            // User cancelled or error - try clipboard fallback
-            if ((err as Error).name !== 'AbortError') {
-                try {
-                    await navigator.clipboard.writeText(shareUrl);
-                    setShowShareToast(true);
-                    setTimeout(() => setShowShareToast(false), 2000);
-                } catch {
-                    console.error('Failed to share or copy link');
-                }
-            }
-        }
-    };
-
-    // Simulate video playback timer when active
-    useEffect(() => {
-        if (isActive) {
-            intervalRef.current = setInterval(() => {
-                setCurrentTime(prev => {
-                    const next = prev + 0.1;
-                    return next >= video.duration ? 0 : next;
-                });
-            }, 100);
-
-            // Count view after 3 seconds of watching
-            if (!hasCountedView) {
-                const viewTimer = setTimeout(() => {
-                    incrementViewCount(video.id);
-                    setHasCountedView(true);
-                }, 3000);
-                return () => {
-                    clearTimeout(viewTimer);
-                    if (intervalRef.current) clearInterval(intervalRef.current);
-                };
-            }
-        } else {
-            if (intervalRef.current) {
-                clearInterval(intervalRef.current);
-                intervalRef.current = null;
-            }
-        }
-
-        return () => {
-            if (intervalRef.current) clearInterval(intervalRef.current);
-        };
-    }, [isActive, video.id, video.duration, hasCountedView]);
-
-    // Reset view count flag when video changes
-    useEffect(() => {
-        setHasCountedView(false);
-        setCurrentTime(0);
-        // Bookmark status is reset by the other effect
-    }, [video.id]);
+    // Modular hooks
+    const { currentTime, progress } = useVideoPlayback(video, isActive);
+    const {
+        bookmarked,
+        toggleBookmark,
+        handleShare,
+        showShareToast,
+        hasCountedView
+    } = useVideoActions(video, isActive);
 
     // Find current lyric
     const currentLyricIndex = video.lyrics.findIndex((l, i) => {
@@ -139,7 +40,9 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) =
             ['#a18cd1', '#fbc2eb'],
         ];
         const index = parseInt(video.id.replace('video-', '')) % gradients.length;
-        return gradients[index];
+        // Fallback if NaN
+        if (isNaN(index)) return gradients[0];
+        return gradients[Math.abs(index)];
     };
 
     const [color1, color2] = getGradientColors();
@@ -262,7 +165,7 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) =
             <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/20">
                 <div
                     className="h-full bg-white transition-all duration-100"
-                    style={{ width: `${(currentTime / video.duration) * 100}%` }}
+                    style={{ width: `${progress}%` }}
                 />
             </div>
         </div>

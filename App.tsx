@@ -12,6 +12,7 @@ import PricingPage from './components/PricingPage';
 import CreateStudio from './components/CreateStudio'; // Import new component
 
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { useVideoFeed } from './hooks/useVideoFeed';
 import { getVideos, getUserVideos } from './services/dataService';
 import { AppView, KaraokeVideo } from './types';
 
@@ -20,16 +21,23 @@ const AppContent: React.FC = () => {
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
     const [hasApiKey, setHasApiKey] = useState(false);
 
+    // Main infinite feed hook
+    const mainFeed = useVideoFeed('All');
+
     // Main app view state
     const [currentView, setCurrentView] = useState<AppView | 'user_feed'>('feed');
     const [profileUserId, setProfileUserId] = useState<string | null>(null);
-    const [feedVideos, setFeedVideos] = useState<KaraokeVideo[]>([]);
+
+    // For user profiles or static lists
+    const [staticVideos, setStaticVideos] = useState<KaraokeVideo[]>([]);
+
     const [initialVideoId, setInitialVideoId] = useState<string | null>(null);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
     // Initial Checks
     useEffect(() => {
         const checkKey = async () => {
+            // ...
             if ((window as any).aistudio) {
                 setHasApiKey(await (window as any).aistudio.hasSelectedApiKey());
             } else {
@@ -39,15 +47,7 @@ const AppContent: React.FC = () => {
         checkKey();
     }, []);
 
-    // Load Feed
-    useEffect(() => {
-        if (currentView === 'feed') {
-            getVideos().then(videos => {
-                setFeedVideos(videos);
-                setInitialVideoId(null);
-            });
-        }
-    }, [currentView]);
+    // We no longer need the useEffect to load feed videos here, the hook manages it.
 
     const handleSelectKey = async () => {
         if ((window as any).aistudio) {
@@ -57,6 +57,7 @@ const AppContent: React.FC = () => {
     };
 
     const handleNavigate = (view: AppView) => {
+        // ... same logic ...
         if ((view === 'create' || view === 'profile') && !currentUser) {
             if (view === 'profile') {
                 if (!currentUser) {
@@ -89,15 +90,17 @@ const AppContent: React.FC = () => {
     };
 
     const handleDiscoveryVideoClick = async (video: KaraokeVideo) => {
-        const videos = await getVideos();
-        setFeedVideos(videos);
+        // Since we don't have a paginated discovery backend yet, we fetch all (or just 10)
+        // For now, let's just make a static list of "Simulated Discovery"
+        const videos = await getVideos(); // Fallback to fetching new batch
+        setStaticVideos(videos.videos); // Note: getVideos now returns { videos, lastVisible }
         setInitialVideoId(video.id);
         setCurrentView('user_feed');
     };
 
     const handleVideoClick = async (video: KaraokeVideo) => {
         const videos = await getUserVideos(video.userId);
-        setFeedVideos(videos);
+        setStaticVideos(videos);
         setInitialVideoId(video.id);
         setCurrentView('user_feed');
     };
@@ -130,14 +133,16 @@ const AppContent: React.FC = () => {
             <main className="flex-1 relative w-full h-full overflow-hidden bg-slate-950">
                 {currentView === 'feed' && (
                     <Feed
-                        videos={feedVideos}
+                        videos={mainFeed.videos}
                         onUserClick={handleUserClick}
+                        loadMore={mainFeed.loadMore}
+                        hasMore={mainFeed.hasMore}
                     />
                 )}
 
                 {currentView === 'user_feed' && (
                     <Feed
-                        videos={feedVideos}
+                        videos={staticVideos}
                         initialVideoId={initialVideoId}
                         onUserClick={handleUserClick}
                         onBack={() => setCurrentView('discovery')}
