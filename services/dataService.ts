@@ -112,9 +112,45 @@ export const incrementViewCount = async (videoId: string): Promise<void> => {
     }
 };
 
+// Check monthly upload limit for Free users
+export const checkMonthlyUploadLimit = async (userId: string): Promise<boolean> => {
+    const user = await getUser(userId);
+    const isPro = user?.subscriptionTier === 'pro' || user?.subscriptionTier === 'premium';
+
+    // Pro/Premium users have no limit
+    if (isPro) return true;
+
+    // Calculate start of current month
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
+    // Query videos created by this user this month
+    const videosRef = collection(db, VIDEOS_COLLECTION);
+    const q = query(
+        videosRef,
+        where('userId', '==', userId),
+        where('createdAt', '>=', startOfMonth)
+    );
+
+    const snapshot = await getDocs(q);
+
+    // Limit: 3 songs per month
+    if (snapshot.size >= 3) {
+        return false;
+    }
+
+    return true;
+};
+
 // Add a new video
 export const addVideo = async (video: Omit<KaraokeVideo, 'id' | 'viewCount' | 'createdAt'>): Promise<KaraokeVideo> => {
     try {
+        // Enforce Monthly Limit
+        const canUpload = await checkMonthlyUploadLimit(video.userId);
+        if (!canUpload) {
+            throw new Error("You have reached your monthly limit of 3 songs. Please upgrade to Pro for unlimited uploads.");
+        }
+
         const newVideoData = {
             ...video,
             viewCount: 0,

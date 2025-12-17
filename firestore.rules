@@ -61,17 +61,12 @@ service cloud.firestore {
       allow read: if true;
 
       // Create: User can create their own profile on signup
-      // - Must enable own ID
-      // - Must NOT inject restricted subscription/Stripe fields
       allow create: if isOwner(userId) 
                     && !request.resource.data.keys().hasAny(['subscription', 'subscriptionStatus', 'subscriptionTier', 'stripeCustomerId'])
                     && isValidString(request.resource.data.username, 1, 30)
                     && isValidString(request.resource.data.displayName, 1, 50);
 
       // Update: User can update bio, avatar, display name, etc.
-      // - PROTECT: Subscription fields (managed by Admin SDK/Stripe Webhook)
-      // - PROTECT: viewCount (if synced here)
-      // - VALIDATE: Input lengths
       allow update: if isOwner(userId) 
                     && !isModifyingKeys(['subscription', 'subscriptionStatus', 'subscriptionTier', 'stripeCustomerId', 'actions', 'createdAt', 'id'])
                     && isValidString(request.resource.data.displayName, 1, 50)
@@ -90,7 +85,7 @@ service cloud.firestore {
 
       // Create: Authenticated users can post videos
       // 1. Ownership: Must assign the video to themselves
-      // 2. Data Validation: Title length, genre, valid URLs
+      // 2. Data Validation: Title length, genre
       // 3. STRIPE BENEFIT: Duration limits enforced by rules!
       allow create: if isAuthenticated() 
                     && request.resource.data.userId == request.auth.uid
@@ -98,23 +93,20 @@ service cloud.firestore {
                     && isValidGenre(request.resource.data.genre)
                     && isValidTimestamp(request.resource.data.createdAt)
                     && (
-                      // Free Tier: Max 45 seconds (allows 30s + buffer)
-                      request.resource.data.duration <= 45 || 
+                      // Free Tier: Allow up to 3 full songs (6 mins / 360 seconds)
+                      // Note: "3 songs" count limit is enforced via Application Logic / Generation Credit System
+                      request.resource.data.duration <= 360 || 
                       // Paid Tier: No strict duration limit enforced here
                       isProOrPremium()
                     );
 
       // Update: Owner can update title/metadata
-      // - IMMUTABLE: userId, audioUrl, duration, createdAt (core video assets shouldn't change)
-      // - PROTECTED: viewCount (handled by separate rule)
       allow update: if isOwner(resource.data.userId) 
                     && !isModifyingKeys(['userId', 'audioUrl', 'duration', 'createdAt', 'viewCount'])
                     && isValidString(request.resource.data.title, 1, 100)
                     && isValidGenre(request.resource.data.genre);
 
       // Increment View Count (Public Action)
-      // - Validates that ONLY viewCount changes
-      // - Validates that viewCount increments by exactly 1
       allow update: if isModifyingOnlyKeys(['viewCount']) 
                     && request.resource.data.viewCount == resource.data.viewCount + 1;
 

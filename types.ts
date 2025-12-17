@@ -46,6 +46,8 @@ export interface User {
   avatarUrl: string | null;
   bio: string;
   createdAt: number;
+  subscriptionTier?: 'free' | 'pro' | 'premium';
+  subscriptionStatus?: 'active' | 'canceled' | 'past_due' | 'trialing' | 'incomplete' | 'incomplete_expired' | 'unpaid';
 }
 
 // A published karaoke video
