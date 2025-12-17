@@ -1,0 +1,125 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- HELPER FUNCTIONS ---
+
+    // 1. Authentication & Ownership
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // 2. Subscription Checks (Stripe Integration)
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isProOrPremium() {
+      let userData = getUserData();
+      return userData.subscriptionStatus in ['active', 'trialing'] &&
+             userData.subscriptionTier in ['pro', 'premium'];
+    }
+
+    // 3. Field Protection
+    // Check if any of the given keys are being modified
+    function isModifyingKeys(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(keys);
+    }
+    
+    // Check if only the given keys are being modified
+    function isModifyingOnlyKeys(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // 4. Data Validation Helpers
+    function isValidString(text, min, max) {
+      return text is string && text.size() >= min && text.size() <= max;
+    }
+
+    function isValidTimestamp(ts) {
+      // Allow number (millis) or timestamp type
+      return ts is number || ts is timestamp;
+    }
+    
+    function isValidUrl(url) {
+      return url is string && (url.size() == 0 || url.matches('^https?://.*'));
+    }
+
+    function isValidGenre(genre) {
+      return genre in ['All', 'Pop', 'Rock', 'R&B', 'Jazz', 'Electronic']; // Matching dataService.ts
+    }
+
+    // --- COLLECTION RULES ---
+
+    // USERS COLLECTION
+    match /users/{userId} {
+      // Public read access for the feed/profiles
+      allow read: if true;
+
+      // Create: User can create their own profile on signup
+      // - Must enable own ID
+      // - Must NOT inject restricted subscription/Stripe fields
+      allow create: if isOwner(userId) 
+                    && !request.resource.data.keys().hasAny(['subscription', 'subscriptionStatus', 'subscriptionTier', 'stripeCustomerId'])
+                    && isValidString(request.resource.data.username, 1, 30)
+                    && isValidString(request.resource.data.displayName, 1, 50);
+
+      // Update: User can update bio, avatar, display name, etc.
+      // - PROTECT: Subscription fields (managed by Admin SDK/Stripe Webhook)
+      // - PROTECT: viewCount (if synced here)
+      // - VALIDATE: Input lengths
+      allow update: if isOwner(userId) 
+                    && !isModifyingKeys(['subscription', 'subscriptionStatus', 'subscriptionTier', 'stripeCustomerId', 'actions', 'createdAt', 'id'])
+                    && isValidString(request.resource.data.displayName, 1, 50)
+                    && isValidString(request.resource.data.bio, 0, 500);
+
+      // Bookmark subcollection
+      match /bookmarks/{videoId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // VIDEOS COLLECTION
+    match /videos/{videoId} {
+      // Public read access for the feed
+      allow read: if true;
+
+      // Create: Authenticated users can post videos
+      // 1. Ownership: Must assign the video to themselves
+      // 2. Data Validation: Title length, genre, valid URLs
+      // 3. STRIPE BENEFIT: Duration limits enforced by rules!
+      allow create: if isAuthenticated() 
+                    && request.resource.data.userId == request.auth.uid
+                    && isValidString(request.resource.data.title, 1, 100)
+                    && isValidGenre(request.resource.data.genre)
+                    && isValidTimestamp(request.resource.data.createdAt)
+                    && (
+                      // Free Tier: Max 45 seconds (allows 30s + buffer)
+                      request.resource.data.duration <= 45 || 
+                      // Paid Tier: No strict duration limit enforced here
+                      isProOrPremium()
+                    );
+
+      // Update: Owner can update title/metadata
+      // - IMMUTABLE: userId, audioUrl, duration, createdAt (core video assets shouldn't change)
+      // - PROTECTED: viewCount (handled by separate rule)
+      allow update: if isOwner(resource.data.userId) 
+                    && !isModifyingKeys(['userId', 'audioUrl', 'duration', 'createdAt', 'viewCount'])
+                    && isValidString(request.resource.data.title, 1, 100)
+                    && isValidGenre(request.resource.data.genre);
+
+      // Increment View Count (Public Action)
+      // - Validates that ONLY viewCount changes
+      // - Validates that viewCount increments by exactly 1
+      allow update: if isModifyingOnlyKeys(['viewCount']) 
+                    && request.resource.data.viewCount == resource.data.viewCount + 1;
+
+      // Delete: Only the owner
+      allow delete: if isOwner(resource.data.userId);
+    }
+  }
+}

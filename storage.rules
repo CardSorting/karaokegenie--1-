@@ -1,0 +1,35 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // Helper: Check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper: Check if user is the owner of the path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // STRIPE INTEGRATION HELPERS
+    // Uncomment and use the functions below when you want to restrict access to premium-only content.
+    // They verify the subscription status directly from the user's Firestore document.
+    
+    // function hasActiveSubscription() {
+    //   let userDoc = firestore.get(/databases/(default)/documents/users/$(request.auth.uid));
+    //   return userDoc.data.subscriptionStatus in ['active', 'trialing'];
+    // }
+
+    // function hasTier(tier) {
+    //   let userDoc = firestore.get(/databases/(default)/documents/users/$(request.auth.uid));
+    //   return userDoc.data.subscriptionStatus in ['active', 'trialing'] && 
+    //          userDoc.data.subscriptionTier == tier;
+    // }
+
+    // User content paths
+    match /users/{userId}/{allPaths=**} {
+      allow read, write: if isOwner(userId);
+    }
+  }
+}
