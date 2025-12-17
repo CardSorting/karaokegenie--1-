@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { Eye, User as UserIcon, Bookmark } from 'lucide-react';
+import { Eye, User as UserIcon, Bookmark, Share2 } from 'lucide-react';
 import { KaraokeVideo, LyricLine } from '../types';
 import { formatViewCount, incrementViewCount, bookmarkVideo, removeBookmark, isBookmarked } from '../services/dataService';
 import { useAuth } from '../contexts/AuthContext';
@@ -15,6 +15,7 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) =
     const [currentTime, setCurrentTime] = useState(0);
     const [hasCountedView, setHasCountedView] = useState(false);
     const [bookmarked, setBookmarked] = useState(false);
+    const [showShareToast, setShowShareToast] = useState(false);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
     // Check bookmark status
@@ -42,6 +43,41 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) =
         } else {
             await bookmarkVideo(currentUser.id, video.id);
             setBookmarked(true);
+        }
+    };
+
+    const handleShare = async (e: React.MouseEvent) => {
+        e.stopPropagation();
+
+        // Create share URL - for now use current origin with video ID
+        const shareUrl = `${window.location.origin}?video=${video.id}`;
+        const shareData = {
+            title: video.title,
+            text: `Check out this karaoke video: ${video.title} by @${video.user.username}`,
+            url: shareUrl,
+        };
+
+        try {
+            // Use native share API if available (mobile, some desktop browsers)
+            if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+                await navigator.share(shareData);
+            } else {
+                // Fallback: copy link to clipboard
+                await navigator.clipboard.writeText(shareUrl);
+                setShowShareToast(true);
+                setTimeout(() => setShowShareToast(false), 2000);
+            }
+        } catch (err) {
+            // User cancelled or error - try clipboard fallback
+            if ((err as Error).name !== 'AbortError') {
+                try {
+                    await navigator.clipboard.writeText(shareUrl);
+                    setShowShareToast(true);
+                    setTimeout(() => setShowShareToast(false), 2000);
+                } catch {
+                    console.error('Failed to share or copy link');
+                }
+            }
         }
     };
 
@@ -162,6 +198,18 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) =
 
             {/* Interaction Buttons (Right Side) */}
             <div className="absolute right-4 bottom-24 flex flex-col gap-6 items-center z-10">
+                {/* Share Button */}
+                <button
+                    onClick={handleShare}
+                    className="flex flex-col items-center gap-1 group"
+                >
+                    <div className="p-3 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-white hover:bg-black/60 transition-all">
+                        <Share2 className="w-6 h-6" />
+                    </div>
+                    <span className="text-white text-xs font-medium shadow-black drop-shadow-md">Share</span>
+                </button>
+
+                {/* Bookmark Button */}
                 <button
                     onClick={toggleBookmark}
                     className="flex flex-col items-center gap-1 group"
@@ -172,6 +220,13 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) =
                     <span className="text-white text-xs font-medium shadow-black drop-shadow-md">Save</span>
                 </button>
             </div>
+
+            {/* Share Toast */}
+            {showShareToast && (
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-black/80 backdrop-blur-md px-6 py-3 rounded-full z-20">
+                    <p className="text-white text-sm font-medium">Link copied to clipboard!</p>
+                </div>
+            )}
 
             {/* Bottom Info Overlay */}
             <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/80 via-black/40 to-transparent">

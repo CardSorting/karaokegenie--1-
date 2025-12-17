@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
     Play, Pause, AlertCircle, CheckCircle2,
-    Loader2, Upload, ArrowLeft, Key, Palette
+    Loader2, Upload, ArrowLeft, Key, Palette, Rocket
 } from 'lucide-react';
 
 import VisualizerCanvas, { VisualizerHandle } from './components/VisualizerCanvas';
@@ -10,12 +10,13 @@ import ProfilePage from './components/ProfilePage';
 import Navigation from './components/Navigation';
 import DiscoveryPage from './components/DiscoveryPage';
 import AuthModal from './components/AuthModal';
+import PublishModal from './components/VideoExportModal';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { parseLrc, formatTime } from './utils/lrcParser';
 import { fileToBase64, extractBase64Data } from './utils/fileUtils';
 import { generateBackgroundImage, generateLrcFromAudio, generateStoryboardFromAudio } from './services/geminiService';
-import { addVideo, getVideos, getUserVideos } from './services/dataService';
-import { uploadAudio, uploadImageFromUrl } from './services/storageService';
+import { getVideos, getUserVideos } from './services/dataService';
+
 import { LyricLine, RecorderState, Scene, AppStep, ProcessingState, AspectRatio, AppView, KaraokeVideo } from './types';
 import { ART_STYLES } from './config/constants';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
@@ -56,6 +57,7 @@ const AppContent: React.FC = () => {
     // Status
     const [processingStatus, setProcessingStatus] = useState<ProcessingState>({ lyrics: 'idle', storyboard: 'idle' });
     const [recorderState, setRecorderState] = useState<RecorderState>(RecorderState.IDLE);
+    const [showPublishModal, setShowPublishModal] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
     const visualizerRef = useRef<VisualizerHandle>(null);
@@ -256,58 +258,6 @@ const AppContent: React.FC = () => {
         await startProcessing(file);
     };
 
-    // ... inside AppContent ...
-
-    const handlePublish = async () => {
-        // Add video to feed
-        if (audioFile && parsedLyrics.length > 0 && currentUser) {
-            try {
-                // Upload audio to specific path for user
-                const downloadUrl = await uploadAudio(audioFile, currentUser.id);
-
-                // Upload scene images
-                const processedScenes = await Promise.all(scenes.map(async (scene) => {
-                    if (scene.imageUrl && scene.imageUrl.startsWith('data:')) {
-                        try {
-                            const imageUrl = await uploadImageFromUrl(scene.imageUrl, currentUser.id);
-                            return { ...scene, imageUrl };
-                        } catch (err) {
-                            console.error(`Failed to upload image for scene ${scene.id}`, err);
-                            return scene; // Keep original (broken) URL or handle differently
-                        }
-                    }
-                    return scene;
-                }));
-
-                await addVideo({
-                    userId: currentUser.id,
-                    user: currentUser,
-                    audioUrl: downloadUrl, // Use the persistent URL
-                    thumbnailUrl: processedScenes.length > 0 ? processedScenes[0].imageUrl : null,
-                    title: audioFile.name.replace(/\.[^/.]+$/, ''),
-                    lyrics: parsedLyrics,
-                    scenes: processedScenes,
-                    duration: duration || 30,
-                    genre: 'Pop' // Default genre for now
-                });
-
-                // Reset and go to feed
-                setCurrentStep('upload');
-                setAudioSrc(null);
-                setAudioFile(null);
-                setLrcContent('');
-                setScenes([]);
-                handleNavigate('feed');
-            } catch (error) {
-                console.error("Failed to publish video:", error);
-                setErrorMsg("Failed to upload video. Please try again.");
-            }
-        } else if (!currentUser) {
-            setIsAuthModalOpen(true);
-        }
-    };
-
-    // Removed recording logic as it's not core to the refactor, but kept structure if needed later
 
     // --- Render Helpers ---
 
@@ -388,7 +338,17 @@ const AppContent: React.FC = () => {
                         <button onClick={() => setCurrentStep('upload')} className="text-sm text-slate-500 hover:text-white flex gap-2">
                             <ArrowLeft className="w-4 h-4" />Back
                         </button>
-                        <button onClick={handlePublish} className="bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-sm font-medium">
+                        <button
+                            onClick={() => {
+                                if (!currentUser) {
+                                    setIsAuthModalOpen(true);
+                                } else {
+                                    setShowPublishModal(true);
+                                }
+                            }}
+                            className="bg-indigo-600 text-white px-5 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-indigo-500 transition-colors"
+                        >
+                            <Rocket className="w-4 h-4" />
                             Publish
                         </button>
                     </div>
@@ -430,6 +390,28 @@ const AppContent: React.FC = () => {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {/* Publish Modal */}
+            {showPublishModal && audioSrc && currentUser && (
+                <PublishModal
+                    audioUrl={audioSrc}
+                    title={audioFile?.name.replace(/\.[^/.]+$/, '') || 'Karaoke Video'}
+                    lyrics={parsedLyrics}
+                    scenes={scenes}
+                    duration={duration || 30}
+                    currentUser={currentUser}
+                    onClose={() => setShowPublishModal(false)}
+                    onSuccess={() => {
+                        setShowPublishModal(false);
+                        setCurrentStep('upload');
+                        setAudioSrc(null);
+                        setAudioFile(null);
+                        setLrcContent('');
+                        setScenes([]);
+                        handleNavigate('feed');
+                    }}
+                />
             )}
         </div>
     );

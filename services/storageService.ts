@@ -45,3 +45,18 @@ export const uploadImageFromUrl = async (dataUrl: string, userId: string): Promi
         throw error;
     }
 };
+
+export const uploadVideo = async (blob: Blob, userId: string, title: string): Promise<string> => {
+    try {
+        const timestamp = Date.now();
+        const sanitizedTitle = title.replace(/[^a-zA-Z0-9]/g, '_');
+        const fileName = `${timestamp}_${sanitizedTitle}.mp4`;
+        const storageRef = ref(storage, `users/${userId}/videos/${fileName}`);
+
+        await uploadBytes(storageRef, blob);
+        return await getDownloadURL(storageRef);
+    } catch (error) {
+        console.error("Error uploading video: ", error);
+        throw error;
+    }
+};
