@@ -64,11 +64,11 @@ const SubscriptionManagement: React.FC<SubscriptionManagementProps> = ({ onClose
     const getTierDisplay = (tier: SubscriptionTier) => {
         switch (tier) {
             case 'free':
-                return { name: 'Free', color: 'text-slate-400' };
+                return { name: 'Starter', color: 'text-slate-400' };
             case 'pro':
-                return { name: 'Pro', color: 'text-indigo-400' };
+                return { name: 'Artist', color: 'text-indigo-400' };
             case 'premium':
-                return { name: 'Premium', color: 'text-amber-400' };
+                return { name: 'Superstar', color: 'text-amber-400' };
         }
     };
 
@@ -112,7 +112,7 @@ const SubscriptionManagement: React.FC<SubscriptionManagementProps> = ({ onClose
                     </div>
                     <h3 className="text-xl font-bold text-white mb-2">No Active Subscription</h3>
                     <p className="text-slate-400 mb-6">
-                        Upgrade to Pro or Premium to unlock unlimited features and premium tools.
+                        Upgrade to Artist or Superstar to unlock unlimited music and premium tools.
                     </p>
                     {onClose && (
                         <button

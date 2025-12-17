@@ -39,7 +39,7 @@ const PaymentStatusIndicator: React.FC<PaymentStatusIndicatorProps> = ({
                 </div>
                 {showLabel && (
                     <span className="text-amber-400 text-sm font-medium">
-                        {subscription.tier === 'premium' ? 'Premium' : 'Pro'}
+                        {subscription.tier === 'premium' ? 'Superstar' : 'Artist'}
                     </span>
                 )}
             </div>

@@ -88,7 +88,7 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
         },
         {
             question: 'Is there a free trial?',
-            answer: 'We offer a generous free tier so you can try the app before upgrading. Pro features unlock immediately upon subscription. No credit card required for the free tier.',
+            answer: 'We offer a generous Starter tier so you can try the app before upgrading. Artist features unlock immediately upon subscription. No credit card required for the Starter tier.',
         },
         {
             question: 'Can I switch plans later?',
@@ -96,7 +96,7 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
         },
         {
             question: 'What happens if I exceed my plan limits?',
-            answer: 'Free tier users will be prompted to upgrade when they reach their monthly limit. Pro and Premium users have unlimited creations, so you\'ll never hit a limit.',
+            answer: 'Starter tier users will be prompted to upgrade when they reach their monthly limit. Artist and Superstar users have unlimited song generation, so you\'ll never hit a limit.',
         },
         {
             question: 'Do you offer refunds?',
@@ -145,9 +145,11 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                         <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-2xl shadow-emerald-500/40">
                             <Check className="w-10 h-10 text-white" />
                         </div>
-                        <h2 className="text-3xl font-black text-white mb-4">Welcome to Pro!</h2>
+                        <h2 className="text-3xl font-black text-white mb-4">
+                            Welcome to {selectedTier?.name || 'Artist'}!
+                        </h2>
                         <p className="text-slate-300 mb-8 leading-relaxed">
-                            Your subscription is now active. Start creating unlimited videos with premium features!
+                            Your subscription is now active. Start creating unlimited music with premium features!
                         </p>
                         <button
                             onClick={() => {
@@ -175,7 +177,7 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                 >
                     <ArrowLeft className="w-5 h-5 text-white" />
                 </button>
-                <h1 className="text-white font-bold text-lg">Upgrade to Pro</h1>
+                <h1 className="text-white font-bold text-lg">Upgrade Your Plan</h1>
                 <div className="w-9" />
             </div>
 
@@ -216,11 +218,10 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                             return (
                                 <div
                                     key={tier.id}
-                                    className={`relative transition-all duration-300 ${
-                                        isPopular
+                                    className={`relative transition-all duration-300 ${isPopular
                                             ? 'md:scale-105 md:-mt-4 z-10'
                                             : 'hover:scale-[1.02]'
-                                    }`}
+                                        }`}
                                 >
                                     {/* Popular Badge */}
                                     {isPopular && (
@@ -242,11 +243,10 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                                     )}
 
                                     <GlassCard
-                                        className={`h-full shadow-2xl ${
-                                            isPopular
+                                        className={`h-full shadow-2xl ${isPopular
                                                 ? 'shadow-indigo-500/30 border-indigo-500/50'
                                                 : 'shadow-slate-900/50'
-                                        }`}
+                                            }`}
                                         glowColor={isPopular ? 'indigo' : 'purple'}
                                     >
                                         <div className="p-6 md:p-8 flex flex-col h-full">
@@ -281,18 +281,16 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                                                 {tier.features.map((feature, index) => (
                                                     <div
                                                         key={index}
-                                                        className={`flex items-start gap-3 p-2.5 rounded-xl transition-all duration-200 ${
-                                                            feature.highlight
+                                                        className={`flex items-start gap-3 p-2.5 rounded-xl transition-all duration-200 ${feature.highlight
                                                                 ? 'bg-indigo-500/10 border border-indigo-500/20'
                                                                 : ''
-                                                        }`}
+                                                            }`}
                                                     >
                                                         <div
-                                                            className={`w-5 h-5 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                                                                feature.included
+                                                            className={`w-5 h-5 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${feature.included
                                                                     ? 'bg-emerald-500/20'
                                                                     : 'bg-slate-700/50'
-                                                            }`}
+                                                                }`}
                                                         >
                                                             {feature.included ? (
                                                                 <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -301,13 +299,12 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                                                             )}
                                                         </div>
                                                         <span
-                                                            className={`text-sm ${
-                                                                feature.included
+                                                            className={`text-sm ${feature.included
                                                                     ? feature.highlight
                                                                         ? 'text-white font-semibold'
                                                                         : 'text-slate-200'
                                                                     : 'text-slate-500 line-through'
-                                                            }`}
+                                                                }`}
                                                         >
                                                             {feature.text}
                                                         </span>
@@ -324,11 +321,10 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                                                 <button
                                                     onClick={() => handleUpgrade(tier)}
                                                     disabled={isLoadingTier}
-                                                    className={`w-full py-4 rounded-2xl text-white font-bold text-lg shadow-2xl transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed relative overflow-hidden group ${
-                                                        isPopular
+                                                    className={`w-full py-4 rounded-2xl text-white font-bold text-lg shadow-2xl transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed relative overflow-hidden group ${isPopular
                                                             ? 'bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 shadow-indigo-500/40 hover:shadow-indigo-500/60'
                                                             : 'bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-600 hover:to-slate-700'
-                                                    }`}
+                                                        }`}
                                                 >
                                                     {/* Button shine effect */}
                                                     <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000" />
@@ -420,15 +416,13 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                                 >
                                     <span className="text-slate-200 font-medium pr-4">{faq.question}</span>
                                     <ChevronDown
-                                        className={`w-5 h-5 text-slate-400 transition-transform duration-300 shrink-0 ${
-                                            faqOpen === index ? 'rotate-180' : ''
-                                        }`}
+                                        className={`w-5 h-5 text-slate-400 transition-transform duration-300 shrink-0 ${faqOpen === index ? 'rotate-180' : ''
+                                            }`}
                                     />
                                 </button>
                                 <div
-                                    className={`overflow-hidden transition-all duration-300 ${
-                                        faqOpen === index ? 'max-h-96' : 'max-h-0'
-                                    }`}
+                                    className={`overflow-hidden transition-all duration-300 ${faqOpen === index ? 'max-h-96' : 'max-h-0'
+                                        }`}
                                 >
                                     <p className="px-5 pb-5 text-slate-400 leading-relaxed">{faq.answer}</p>
                                 </div>
