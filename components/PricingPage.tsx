@@ -183,7 +183,7 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
 
             <div className="flex-1 overflow-y-auto">
                 {/* Hero Section with Animated Background */}
-                <div className="relative px-4 md:px-6 pt-8 md:pt-12 pb-6 md:pb-8 text-center overflow-hidden">
+                <div className="relative px-6 md:px-12 pt-12 md:pt-16 pb-12 md:pb-16 text-center">
                     {/* Animated gradient background */}
                     <div className="absolute inset-0 bg-gradient-to-br from-indigo-600/20 via-purple-600/15 to-pink-600/20 animate-pulse-slow" />
                     <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900/40 via-transparent to-transparent" />
@@ -209,8 +209,8 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                 </div>
 
                 {/* Pricing Cards */}
-                <div className="px-4 md:px-6 pb-8">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-6 max-w-6xl mx-auto">
+                <div className="px-6 md:px-12 pb-16 mt-4 md:mt-6 relative z-20">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 max-w-7xl mx-auto">
                         {PRICING_TIERS.map((tier) => {
                             const isPopular = tier.popular;
                             const isLoadingTier = isLoading === tier.id;
@@ -249,7 +249,7 @@ const PricingPage: React.FC<PricingPageProps> = ({ onBack }) => {
                                             }`}
                                         glowColor={isPopular ? 'indigo' : 'purple'}
                                     >
-                                        <div className="p-5 md:p-8 flex flex-col h-full">
+                                        <div className="p-6 md:p-10 flex flex-col h-full">
                                             {/* Tier Header */}
                                             <div className="text-center mb-6">
                                                 <div
