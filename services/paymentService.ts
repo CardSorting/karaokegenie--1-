@@ -9,6 +9,7 @@ declare global {
         readonly VITE_STRIPE_PRICE_ID_PREMIUM?: string;
         readonly VITE_FIREBASE_PROJECT_ID: string;
         readonly VITE_FIREBASE_REGION?: string;
+        readonly VITE_API_URL?: string;
     }
 }
 
@@ -28,6 +29,12 @@ export const getStripe = (): Promise<Stripe | null> => {
 
 // Helper to get Firebase Functions URL
 const getFunctionsUrl = (functionName: string): string => {
+    // Check for explicit API URL first (Cloud Run)
+    const apiUrl = (import.meta as any).env?.VITE_API_URL;
+    if (apiUrl) {
+        return `${apiUrl.replace(/\/$/, '')}/${functionName}`;
+    }
+
     const projectId = (import.meta as any).env?.VITE_FIREBASE_PROJECT_ID || 'dreambeebee';
     const region = (import.meta as any).env?.VITE_FIREBASE_REGION || 'us-central1';
 

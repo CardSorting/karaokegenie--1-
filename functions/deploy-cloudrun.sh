@@ -1,0 +1,33 @@
+#!/bin/bash
+# functions/deploy-cloudrun.sh
+
+# Exit on error
+set -e
+
+# Load .env variables
+if [ -f .env ]; then
+  echo "Loading environment variables from .env..."
+  export $(grep -v '^#' .env | xargs)
+fi
+
+PROJECT_ID="dreambeebee"
+SERVICE_NAME="dreambeesai-backend"
+REGION="us-central1"
+
+echo "Deploying $SERVICE_NAME to project $PROJECT_ID in $REGION..."
+
+# Check if required env vars are set
+if [ -z "$STRIPE_SECRET_KEY" ]; then
+    echo "Error: STRIPE_SECRET_KEY is missing via .env or environment."
+    exit 1
+fi
+
+# Deploy
+gcloud run deploy $SERVICE_NAME \
+  --source . \
+  --project $PROJECT_ID \
+  --region $REGION \
+  --allow-unauthenticated \
+  --set-env-vars STRIPE_SECRET_KEY="$STRIPE_SECRET_KEY",STRIPE_WEBHOOK_SECRET="$STRIPE_WEBHOOK_SECRET",STRIPE_PRO_PRICE_IDS="$STRIPE_PRO_PRICE_IDS",STRIPE_PREMIUM_PRICE_IDS="$STRIPE_PREMIUM_PRICE_IDS"
+
+echo "Deployment successful!"
