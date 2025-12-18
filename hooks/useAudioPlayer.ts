@@ -5,7 +5,7 @@ export const useAudioPlayer = () => {
   const audioContextRef = useRef<AudioContext | null>(null);
   const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
-  
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -16,13 +16,13 @@ export const useAudioPlayer = () => {
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
     const ctx = new AudioContextClass();
     const analyserNode = ctx.createAnalyser();
-    analyserNode.fftSize = 256; 
-    
+    analyserNode.fftSize = 256;
+
     // Connect
     const source = ctx.createMediaElementSource(audioRef.current);
     source.connect(analyserNode);
     analyserNode.connect(ctx.destination);
-    
+
     audioContextRef.current = ctx;
     sourceNodeRef.current = source;
     setAnalyser(analyserNode);
@@ -47,7 +47,7 @@ export const useAudioPlayer = () => {
   }, []);
 
   useEffect(() => {
-    if(audioRef.current) audioRef.current.volume = volume;
+    if (audioRef.current) audioRef.current.volume = volume;
   }, [volume]);
 
   const togglePlay = async () => {
@@ -55,13 +55,30 @@ export const useAudioPlayer = () => {
     if (!audioContextRef.current) initAudioSystem();
     if (audioContextRef.current?.state === 'suspended') await audioContextRef.current.resume();
 
-    if (isPlaying) audioRef.current.pause();
-    else audioRef.current.play();
-    setIsPlaying(!isPlaying);
+    if (isPlaying) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    } else {
+      audioRef.current.play();
+      setIsPlaying(true);
+    }
   };
 
+  const setPlaying = useCallback(async (playing: boolean) => {
+    if (!audioRef.current) return;
+    if (playing) {
+      if (!audioContextRef.current) initAudioSystem();
+      if (audioContextRef.current?.state === 'suspended') await audioContextRef.current.resume();
+      audioRef.current.play();
+      setIsPlaying(true);
+    } else {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    }
+  }, [initAudioSystem]);
+
   const seek = (time: number) => {
-    if(audioRef.current) audioRef.current.currentTime = time;
+    if (audioRef.current) audioRef.current.currentTime = time;
     setCurrentTime(time);
   };
 
@@ -74,9 +91,10 @@ export const useAudioPlayer = () => {
     volume,
     setVolume,
     togglePlay,
+    setPlaying,
     seek,
     initAudioSystem,
-    sourceNodeRef, // Exposed for recorder
+    sourceNodeRef,
     audioContext: audioContextRef.current
   };
 };

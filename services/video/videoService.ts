@@ -66,14 +66,54 @@ export const videoService = {
         });
     },
 
+    /**
+     * Generic job polling helper
+     */
+    async pollJob(jobId: string, onProgress?: (message: string) => void): Promise<any> {
+        const apiUrl = getApiUrl(`jobs/${jobId}`);
+        const headers = await getAuthHeaders();
+
+        const startTime = Date.now();
+        const timeout = 10 * 60 * 1000; // 10 minutes timeout
+
+        while (Date.now() - startTime < timeout) {
+            const response = await fetch(apiUrl, { headers });
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.error || `Job status check failed: ${response.statusText}`);
+            }
+
+            const job = await response.json();
+
+            if (job.status === 'completed') {
+                return job.result;
+            }
+
+            if (job.status === 'failed') {
+                throw new Error(job.error || 'Job failed on server');
+            }
+
+            // Still processing
+            if (onProgress) {
+                onProgress(`Server processing: ${job.status}...`);
+            }
+
+            // Wait before next poll
+            await new Promise(resolve => setTimeout(resolve, 3000));
+        }
+
+        throw new Error('Job polling timed out');
+    },
+
     async generateAssets(
         file: File,
         style: string,
         aspectRatio: AspectRatio = '9:16',
         onProgress?: (status: Partial<ProcessingState>) => void
     ): Promise<VideoGenerationResult> {
-        const stopTimer = logger.startTimer('Video Asset Generation (Backend)');
-        logger.trackEvent('video_generation_started', { fileName: file.name, style, aspectRatio });
+        const stopTimer = logger.startTimer('Video Asset Generation (Backend Async)');
+        logger.trackEvent('video_generation_started_async', { fileName: file.name, style, aspectRatio });
 
         try {
             // Phase 1: Get Upload URL
@@ -84,22 +124,19 @@ export const videoService = {
 
             // Phase 2: Upload File
             onProgress?.({ phase: 'uploading', message: 'Uploading audio file...' });
-            await this.uploadFileToGCS(file, uploadUrl, (percent) => {
-                // Optional: Granular progress update if the UI supports it
-                // e.g. onProgress({ message: `Uploading ${Math.round(percent)}%...` });
-            });
+            await this.uploadFileToGCS(file, uploadUrl);
 
-            // Phase 3: Generating Assets (Processing)
-            onProgress?.({ phase: 'generating', message: 'AI generating lyrics and storyboard...' });
+            // Phase 3: Submit Job
+            onProgress?.({ phase: 'generating', message: 'Submitting generation job...' });
 
-            const apiUrl = getApiUrl('generateVideoAssets');
+            const submitUrl = getApiUrl('jobs/video-assets');
             const headers = await getAuthHeaders();
 
-            const response = await fetch(apiUrl, {
+            const response = await fetch(submitUrl, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({
-                    gcsPath, // Send path instead of base64
+                    gcsPath,
                     mimeType: file.type,
                     style,
                     aspectRatio
@@ -107,26 +144,29 @@ export const videoService = {
             });
 
             if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || `Server error: ${response.statusText}`);
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.error || `Server submission failed: ${response.statusText}`);
             }
 
-            // Phase 4: Processing images (returned from backend)
-            onProgress?.({ phase: 'processing_images', message: 'Processing scene images...' });
+            const { jobId } = await response.json();
 
-            const { audioUrl, lrcContent, scenes: rawScenes } = await response.json();
+            // Phase 4: Poll for completion
+            onProgress?.({ phase: 'generating', message: 'AI generating lyrics and storyboard...' });
+
+            const result = await this.pollJob(jobId, (msg) => {
+                onProgress?.({ phase: 'generating', message: msg });
+            });
 
             // Phase 5: Finalizing
-            onProgress?.({ phase: 'finalizing', message: 'Assembling final output...' });
+            onProgress?.({ phase: 'finalizing', message: 'Complete!' });
 
-            // Client-side post-processing
-            const parsedLyrics = parseLrc(lrcContent || "");
+            const { audioUrl, lyrics, scenes: rawScenes } = result;
 
-            const validScenes = (Array.isArray(rawScenes) && rawScenes.length)
-                ? rawScenes
-                : [{ time: 0, description: "Start", prompt: `Abstract ${style}` }];
+            // Client-side post-processing (parsing LRC if needed, though backend returns structured lyrics usually)
+            // Backend job result currently returns 'lyrics' which is the raw LRC string from processVideoAssetsJob
+            const parsedLyrics = parseLrc(lyrics || "");
 
-            const scenes: Scene[] = validScenes.map((s: any, i: number) => ({
+            const scenes: Scene[] = (rawScenes || []).map((s: any, i: number) => ({
                 id: `scene-${i}-${Date.now()}`,
                 time: s.time || (i * 15),
                 description: s.description || `Scene ${i + 1}`,
@@ -138,16 +178,15 @@ export const videoService = {
             onProgress?.({ status: 'success', phase: 'finalizing', message: 'Complete!' });
 
             stopTimer();
-            logger.trackEvent('video_generation_completed', { sceneCount: scenes.length });
+            logger.trackEvent('video_generation_completed_async', { sceneCount: scenes.length });
 
-            return { audioUrl, lrcContent, parsedLyrics, scenes };
+            return { audioUrl, lrcContent: lyrics, parsedLyrics, scenes };
 
         } catch (error: any) {
             stopTimer();
             onProgress?.({ status: 'error', message: error.message || 'Generation failed' });
-            logger.trackError('Video Asset Generation Failed', { error: error.message });
+            logger.trackError('Video Asset Generation Failed (Async)', { error: error.message });
             throw error;
         }
     }
 };
-

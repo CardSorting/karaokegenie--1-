@@ -1,11 +1,12 @@
 import { KaraokeVideo } from '../../types';
 import { getApiUrl, getAuthHeaders } from '../../utils/api';
+import { logger } from '../../utils/observability';
+import { videoService } from './videoService';
 
 export type ProgressCallback = (percent: number) => void;
 
 /**
- * Requests the backend to render the karaoke video using FFmpeg.
- * Returns the URL of the rendered video on Google Cloud Storage.
+ * Renders the karaoke video on the server using the async job pipeline.
  */
 export const renderKaraokeVideoServerSide = async (
     video: KaraokeVideo,
@@ -13,16 +14,15 @@ export const renderKaraokeVideoServerSide = async (
     fps: number = 30,
     resolution: '720p' | '1080p' = '1080p'
 ): Promise<string> => {
-
-    // Optimistic progress to show activity
-    let p = 0;
-    const interval = setInterval(() => {
-        p = Math.min(p + 5, 90);
-        onProgress?.(p);
-    }, 2000);
+    const stopTimer = logger.startTimer('Video Render (Backend Async)');
+    logger.trackEvent('video_render_started_async', {
+        videoId: video.id,
+        resolution,
+        sceneCount: video.scenes.length
+    });
 
     try {
-        const apiUrl = getApiUrl('/renderVideo');
+        const apiUrl = getApiUrl('jobs/render-video');
         const headers = await getAuthHeaders();
 
         const response = await fetch(apiUrl, {
@@ -33,25 +33,42 @@ export const renderKaraokeVideoServerSide = async (
                 lyrics: video.lyrics,
                 scenes: video.scenes,
                 fps,
-                resolution
+                resolution,
+                title: video.title
             })
         });
 
         if (!response.ok) {
-            const error = await response.json().catch(() => ({}));
-            throw new Error(error.error || `Server render failed: ${response.status}`);
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.error || `Render submission failed: ${response.statusText}`);
         }
 
-        const data = await response.json();
+        const { jobId } = await response.json();
 
-        clearInterval(interval);
-        onProgress?.(100);
+        // Use the polling helper from videoService
+        // We'll wrap it to handle the progress callback
+        const result = await videoService.pollJob(jobId, (msg) => {
+            // Since we don't have a granular percent from the backend yet, 
+            // we'll just simulate some progress or just stay at a placeholder.
+            // In a real scenario, the backend might update 'metadata.progress' in the job.
+            onProgress?.(0.5); // 50% arbitrary progress while waiting
+        });
 
-        return data.videoUrl;
-    } catch (error) {
-        clearInterval(interval);
+        const { videoUrl } = result;
+
+        if (!videoUrl) {
+            throw new Error('Render completed but no video URL returned');
+        }
+
+        onProgress?.(1.0);
+        stopTimer();
+        logger.trackEvent('video_render_completed_async', { jobId, videoUrl });
+
+        return videoUrl;
+
+    } catch (error: any) {
+        stopTimer();
+        logger.trackError('Video Render Failed (Async)', { error: error.message });
         throw error;
     }
 };
-
-

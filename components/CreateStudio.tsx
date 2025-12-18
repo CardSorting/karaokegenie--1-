@@ -1,12 +1,13 @@
 import React, { useRef, useState } from 'react';
 import {
-    Play, Pause, ArrowLeft
+    Play, Pause, ArrowLeft, Upload, Loader2, CheckCircle, AlertCircle
 } from 'lucide-react';
 import VisualizerCanvas, { VisualizerHandle } from './VisualizerCanvas';
 import { useAudioPlayer } from '../hooks/useAudioPlayer';
 import { formatTime } from '../utils/lrcParser';
 import { useAuth } from '../contexts/AuthContext';
 import { KaraokeVideo } from '../types';
+import { useVideoPublish } from '../hooks/useVideoPublish';
 
 // Atomic Components
 import { Storyboard } from './studio/Storyboard';
@@ -27,8 +28,28 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, video }) => {
         currentTime,
         duration,
         seek,
-        togglePlay
+        togglePlay,
+        setPlaying
     } = useAudioPlayer();
+
+    const { publishState, progress, errorMsg, publish, cancel } = useVideoPublish({
+        currentUser: currentUser!,
+        onSuccess: () => {
+            // Success logic if needed, e.g. redirect to feed
+        }
+    });
+
+    const handlePublish = async () => {
+        if (!video) return;
+        setPlaying(false);
+        await publish(
+            video.audioUrl,
+            video.title,
+            video.lyrics,
+            video.scenes,
+            duration || video.duration
+        );
+    };
 
     // Derived state from props or defaults
     const scenes = video?.scenes || [];
@@ -57,6 +78,17 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, video }) => {
                             </button>
                             <div className="w-px h-4 bg-white/10" />
                             <span className="text-xs font-black text-white uppercase tracking-[0.2em]">{title}</span>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                            <button
+                                onClick={handlePublish}
+                                disabled={publishState !== 'idle'}
+                                className="group relative flex items-center gap-2 px-5 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:opacity-50 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-all"
+                            >
+                                <Upload className="w-3.5 h-3.5" />
+                                Publish & Render
+                            </button>
                         </div>
                     </div>
 
@@ -141,9 +173,89 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, video }) => {
                     <Storyboard scenes={scenes} currentTime={currentTime} onSeek={seek} />
                 </div>
             </div>
+
+            {/* Publishing Overlay */}
+            {publishState !== 'idle' && (
+                <div className="absolute inset-0 z-[100] bg-slate-950/90 backdrop-blur-xl flex items-center justify-center p-6 animate-in fade-in duration-300">
+                    <div className="w-full max-w-md bg-slate-900 border border-white/10 rounded-3xl p-8 shadow-2xl space-y-8">
+                        <div className="flex flex-col items-center text-center space-y-4">
+                            {publishState === 'rendering' || publishState === 'uploading' || publishState === 'publishing' ? (
+                                <div className="w-20 h-20 bg-indigo-500/10 rounded-2xl flex items-center justify-center border border-indigo-500/20 relative">
+                                    <div className="absolute inset-0 bg-indigo-500 blur-xl opacity-20 animate-pulse" />
+                                    <Loader2 className="w-10 h-10 text-indigo-500 animate-spin" />
+                                </div>
+                            ) : publishState === 'done' ? (
+                                <div className="w-20 h-20 bg-emerald-500/10 rounded-2xl flex items-center justify-center border border-emerald-500/20">
+                                    <CheckCircle className="w-10 h-10 text-emerald-500" />
+                                </div>
+                            ) : (
+                                <div className="w-20 h-20 bg-red-500/10 rounded-2xl flex items-center justify-center border border-red-500/20">
+                                    <AlertCircle className="w-10 h-10 text-red-500" />
+                                </div>
+                            )}
+
+                            <div className="space-y-2">
+                                <h3 className="text-xl font-bold text-white uppercase tracking-wider">
+                                    {publishState === 'rendering' && 'Rendering Video'}
+                                    {publishState === 'uploading' && 'Finalizing Files'}
+                                    {publishState === 'publishing' && 'Adding to Feed'}
+                                    {publishState === 'done' && 'Video Published!'}
+                                    {publishState === 'error' && 'Something went wrong'}
+                                </h3>
+                                <p className="text-slate-400 text-sm">
+                                    {publishState === 'rendering' && 'This takes about 30-60 seconds...'}
+                                    {publishState === 'uploading' && 'Storing assets securely...'}
+                                    {publishState === 'publishing' && 'Setting up your karaoke room...'}
+                                    {publishState === 'done' && 'Your video is now live on the feed.'}
+                                    {publishState === 'error' && errorMsg}
+                                </p>
+                            </div>
+                        </div>
+
+                        {publishState !== 'done' && publishState !== 'error' && (
+                            <div className="space-y-3">
+                                <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                                    <span>Progress</span>
+                                    <span>{Math.round(progress)}%</span>
+                                </div>
+                                <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                                    <div
+                                        className="h-full bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.5)] transition-all duration-500"
+                                        style={{ width: `${progress}%` }}
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="pt-4 flex justify-center">
+                            {publishState === 'error' ? (
+                                <button
+                                    onClick={cancel}
+                                    className="px-8 py-3 bg-white text-black rounded-xl font-black uppercase text-xs tracking-widest hover:scale-105 transition-transform"
+                                >
+                                    Try Again
+                                </button>
+                            ) : publishState !== 'done' ? (
+                                <button
+                                    onClick={cancel}
+                                    className="text-xs font-bold text-slate-500 hover:text-white uppercase tracking-widest transition-colors"
+                                >
+                                    Cancel Rendering
+                                </button>
+                            ) : (
+                                <button
+                                    onClick={() => (window.location.href = '/')}
+                                    className="px-8 py-3 bg-white text-black rounded-xl font-black uppercase text-xs tracking-widest hover:scale-105 transition-transform"
+                                >
+                                    Go to Feed
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
 
 export default CreateStudio;
-

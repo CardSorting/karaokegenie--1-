@@ -5,6 +5,7 @@ import * as uploadController from './controllers/uploadController';
 import * as videoController from './controllers/videoController';
 import * as videoDataController from './controllers/videoDataController';
 import * as userController from './controllers/userController';
+import * as jobController from './controllers/jobController';
 import { getFeed } from './controllers/feedController';
 import { generateImage } from './controllers/imageGenerationController';
 import { createCheckoutSession, getSubscriptionStatus, cancelSubscription, createPortalSession } from './controllers/paymentController';
@@ -50,6 +51,7 @@ app.post('/get-upload-url', authenticate, uploadController.getUploadUrl);
 // Async Job Submission Routes
 app.post('/jobs/video-assets', authenticate, assetController.submitVideoAssetsJob);
 app.post('/jobs/render-video', authenticate, videoController.submitVideoRenderJob);
+app.get('/jobs/:jobId', authenticate, jobController.getJobStatus);
 
 // Webhook for Modal Callbacks
 app.post('/webhooks/video-completed', videoController.handleVideoCompletion);
