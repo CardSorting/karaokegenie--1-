@@ -56,7 +56,7 @@ export const generateVideoAssets = async (req: Request, res: Response) => {
                     prompt: scene.prompt,
                     aspectRatio: aspectRatio || '9:16',
                     userId: authenticatedUser.uid
-                });
+                }, { requestId });
                 return {
                     ...scene,
                     imageUrl: imageResult.imageUrl,

@@ -4,6 +4,7 @@ import { withRetry } from '../../utils/retries';
 import { Logger } from '../../utils/observability';
 import { PROMPTS, STYLES_CONFIG, STORYBOARD_SCHEMA } from '../../config/prompts';
 import { JsonSanitizer } from '../../utils/JsonSanitizer';
+import { Scene } from '../../types';
 
 export class GeminiService {
     private client: GoogleGenAI;
@@ -44,7 +45,7 @@ export class GeminiService {
     /**
      * Generates a visual storyboard from audio and style preference.
      */
-    async generateStoryboard(audioBase64: string, mimeType: string, style: string, context: Record<string, any> = {}): Promise<any[]> {
+    async generateStoryboard(audioBase64: string, mimeType: string, style: string, context: Record<string, any> = {}): Promise<Scene[]> {
         return withRetry(async () => {
             Logger.event('gemini_storyboard_start', { ...context, style });
 
@@ -71,7 +72,7 @@ export class GeminiService {
 
             const cleanedText = JsonSanitizer.cleanMarkdown(text);
 
-            let scenes: any[];
+            let scenes: Scene[];
             try {
                 scenes = JSON.parse(cleanedText);
             } catch (parseError: any) {

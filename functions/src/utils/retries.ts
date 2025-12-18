@@ -1,4 +1,5 @@
 import { sleep } from './sleep';
+import { Logger } from './observability';
 
 /**
  * Configuration options for the retry utility
@@ -62,7 +63,13 @@ export async function withRetry<T>(
             const jitter = Math.random() * 200;
             const delay = Math.min(backoff + jitter, config.maxDelayMs || 10000);
 
-            console.warn(`[Retry] ${operationName} attempt ${attempt} failed: ${errorMessage}. Retrying in ${Math.round(delay)}ms...`);
+            // Use Logger for observability
+            Logger.event('retry_attempt', {
+                operation: operationName,
+                attempt,
+                error: errorMessage,
+                delayMs: Math.round(delay)
+            });
             await sleep(delay);
         }
     }

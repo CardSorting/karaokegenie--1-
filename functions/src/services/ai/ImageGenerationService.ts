@@ -1,9 +1,10 @@
-// Refactored to use centralized image generation logic
+// Refactored to use central types and atomic observability
 import Replicate from 'replicate';
 import { gcsService } from '../storage/gcsService';
 import { withRetry } from '../../utils/retries';
 import { Logger } from '../../utils/observability';
 import { getImageDimensions } from '../../utils/dimensions';
+import { GenerationContext } from '../../types';
 
 const REPLICATE_MODEL = 'prunaai/z-image-turbo';
 
@@ -35,12 +36,12 @@ export class ImageGenerationService {
      * Generate an image and upload to GCS.
      * @returns URL of the uploaded image in GCS
      */
-    async generate(request: ImageGenerationRequest): Promise<ImageGenerationResult> {
+    async generate(request: ImageGenerationRequest, context: Partial<GenerationContext> = {}): Promise<ImageGenerationResult> {
         return withRetry(async () => {
             const { prompt, aspectRatio, userId } = request;
             const { width, height } = getImageDimensions(aspectRatio);
 
-            Logger.event('image_gen_start', { prompt: prompt.substring(0, 50), width, height });
+            Logger.event('image_gen_start', { ...context, prompt: prompt.substring(0, 50), width, height });
 
             // Run the model - Replicate handles polling internally
             const output = await this.replicate.run(REPLICATE_MODEL, {
@@ -55,18 +56,18 @@ export class ImageGenerationService {
             });
 
             // Extract URL from the output
-            const imageUrl = await this.extractImageUrl(output);
+            const imageUrl = await this.extractImageUrl(output, context);
 
             if (!imageUrl) {
                 throw new Error('No image URL in response');
             }
 
-            Logger.event('image_gen_success', { imageUrl });
+            Logger.event('image_gen_success', { ...context, imageUrl });
 
             // Download and upload to GCS for permanent storage
             const result = await this.downloadAndUpload(imageUrl, userId);
 
-            Logger.event('image_gen_uploaded', { gcsUrl: result.imageUrl });
+            Logger.event('image_gen_uploaded', { ...context, gcsUrl: result.imageUrl });
             return result;
         }, 'generateImage');
     }
@@ -75,9 +76,9 @@ export class ImageGenerationService {
      * Extract the image URL from Replicate output.
      * Handles various output formats: FileOutput, string, array, etc.
      */
-    private async extractImageUrl(output: any): Promise<string | undefined> {
+    private async extractImageUrl(output: any, context: Partial<GenerationContext>): Promise<string | undefined> {
         if (!output) {
-            Logger.error('Replicate output is null/undefined');
+            Logger.error('Replicate output is null/undefined', undefined, context);
             return undefined;
         }
 
@@ -121,7 +122,7 @@ export class ImageGenerationService {
             }
         }
 
-        Logger.error('Could not extract URL from Replicate output', { keys: Object.keys(output || {}) });
+        Logger.error('Could not extract URL from Replicate output', { keys: Object.keys(output || {}) }, context);
         return undefined;
     }
 
