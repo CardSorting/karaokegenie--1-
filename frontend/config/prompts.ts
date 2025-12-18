@@ -28,7 +28,10 @@ GUIDELINES:
 
 Return raw JSON.`,
 
-  IMAGE_GENERATION: (prompt: string) => `Generate a high-quality 4k wallpaper. Style: ${prompt}. No text.`,
+  IMAGE_GENERATION: (prompt: string) => `Generate a photorealistic and high-quality cinematic scene. 
+  Description: ${prompt}. 
+  The image should be artistically composed, with deep textures and harmonious lighting. 
+  NO text, NO watermarks, NO UI elements.`,
 
   LYRICS_FROM_TEXT: (duration: number, text: string) => `Convert these lyrics to LRC format for a ${Math.floor(duration)}s song. Distribute lines evenly. Return ONLY LRC content. Lyrics: ${text}`
 };

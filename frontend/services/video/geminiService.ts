@@ -9,27 +9,39 @@ const getClient = () => {
 
 export const generateBackgroundImage = async (prompt: string, aspectRatio: string): Promise<string> => {
     const ai = getClient();
-    const response = await ai.models.generateContent({
-        model: 'gemini-1.5-flash', // Fallback from gemini-3-pro-image-preview
-        contents: { parts: [{ text: PROMPTS.IMAGE_GENERATION(prompt) }] },
-        config: {
-            // imageConfig: { imageSize: '1K', aspectRatio: aspectRatio as any }
+    try {
+        const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash-image',
+            contents: { parts: [{ text: PROMPTS.IMAGE_GENERATION(prompt) }] },
+            config: {
+                imageConfig: {
+                    aspectRatio: (aspectRatio === '9:16' ? '9:16' : '16:9') as any, // Simple mapping
+                    imageSize: '1K'
+                }
+            }
+        });
+
+        // Extract image from parts
+        // New Gemini models return image in candidates[0].content.parts
+        const parts = response.candidates?.[0]?.content?.parts || [];
+        const imgPart = parts.find(p => p.inlineData);
+
+        if (imgPart?.inlineData?.data) {
+            return `data:image/png;base64,${imgPart.inlineData.data}`;
         }
-    });
 
-    // Extract base64 or text
-    const imgPart = response.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
-    if (imgPart?.inlineData?.data) {
-        return `data:image/png;base64,${imgPart.inlineData.data}`;
+        console.warn("No image data found in response, falling back to text if available");
+        return response.text || "";
+    } catch (e) {
+        console.error("Gemini Image Generation failed", e);
+        throw e;
     }
-
-    return response.text || "";
 };
 
 export const generateLrcFromAudio = async (audioBase64: string, mimeType: string): Promise<string> => {
     const ai = getClient();
     const response = await ai.models.generateContent({
-        model: 'gemini-1.5-flash',
+        model: 'gemini-3-flash-preview',
         contents: {
             parts: [
                 { text: PROMPTS.LYRICS_TRANSCRIPTION },
@@ -47,7 +59,7 @@ export const generateStoryboardFromAudio = async (audioBase64: string, mimeType:
     const styleDesc = STYLES_CONFIG[style] || "";
 
     const response = await ai.models.generateContent({
-        model: 'gemini-1.5-flash',
+        model: 'gemini-3-flash-preview',
         contents: {
             parts: [
                 { text: PROMPTS.STORYBOARD_USER(style, styleDesc) },

@@ -2,7 +2,7 @@ import { parseLrc } from '../../utils/lrcParser';
 import { logger } from '../../utils/observability';
 import { getApiUrl, getAuthHeaders } from '../../utils/api';
 import { Scene, LyricLine, ProcessingState, AspectRatio } from '../../types';
-import { generateLrcFromAudio, generateStoryboardFromAudio } from './geminiService';
+import { generateLrcFromAudio, generateStoryboardFromAudio, generateBackgroundImage } from './geminiService';
 import { fileToBase64, extractBase64Data } from '../../utils/fileUtils';
 
 export interface VideoGenerationResult {
@@ -142,19 +142,38 @@ export const videoService = {
             onProgress?.({ phase: 'generating', message: 'AI generating storyboard...' });
             const rawScenes = await generateStoryboardFromAudio(audioBase64, file.type, style);
 
-            // Phase 5: Finalizing
+            // Phase 5: Generate Images for Scenes
+            onProgress?.({ phase: 'processing_images', message: `AI generating visuals for ${rawScenes.length} scenes...` });
+
+            const scenesWithImages = await Promise.all(rawScenes.map(async (s: any, i: number) => {
+                try {
+                    const imageUrl = await generateBackgroundImage(s.prompt, aspectRatio);
+                    return {
+                        id: `scene-${i}-${Date.now()}`,
+                        time: s.time || (i * 15),
+                        description: s.description || `Scene ${i + 1}`,
+                        prompt: s.prompt || "Abstract",
+                        imageUrl: imageUrl,
+                        status: 'completed' as const
+                    };
+                } catch (err) {
+                    console.error(`Failed to generate image for scene ${i}`, err);
+                    return {
+                        id: `scene-${i}-${Date.now()}`,
+                        time: s.time || (i * 15),
+                        description: s.description || `Scene ${i + 1}`,
+                        prompt: s.prompt || "Abstract",
+                        imageUrl: null,
+                        status: 'error' as const
+                    };
+                }
+            }));
+
+            // Phase 6: Finalizing
             onProgress?.({ phase: 'finalizing', message: 'Complete!' });
 
             const parsedLyrics = parseLrc(lyrics || "");
-
-            const scenes: Scene[] = (rawScenes || []).map((s: any, i: number) => ({
-                id: `scene-${i}-${Date.now()}`,
-                time: s.time || (i * 15),
-                description: s.description || `Scene ${i + 1}`,
-                prompt: s.prompt || "Abstract",
-                imageUrl: s.imageUrl || null,
-                status: s.imageUrl ? 'completed' : 'pending' as const
-            }));
+            const scenes: Scene[] = scenesWithImages;
 
             onProgress?.({ status: 'success', phase: 'finalizing', message: 'Complete!' });
 
