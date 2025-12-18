@@ -1,5 +1,5 @@
 import { loadStripe, Stripe } from '@stripe/stripe-js';
-import { app } from '../firebaseConfig';
+import { auth } from '../firebaseConfig';
 
 // Define the environment variable type for safety
 declare global {
@@ -25,6 +25,17 @@ export const getStripe = (): Promise<Stripe | null> => {
         stripePromise = loadStripe(publishableKey);
     }
     return stripePromise;
+};
+
+// Helper to get authentication headers
+const getAuthHeaders = async () => {
+    const user = auth.currentUser;
+    if (!user) return { 'Content-Type': 'application/json' };
+    const token = await user.getIdToken();
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+    };
 };
 
 // Helper to get Firebase Functions URL
@@ -84,9 +95,7 @@ export const createCheckoutSession = async (
         // Best practice: Create session on backend for security
         const response = await fetch(endpoint, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: await getAuthHeaders(),
             body: JSON.stringify({
                 priceId: params.priceId,
                 userId: params.userId,
@@ -147,9 +156,7 @@ export const getSubscriptionStatus = async (userId: string): Promise<{
         const endpoint = getFunctionsUrl('getSubscriptionStatus');
         const response = await fetch(`${endpoint}?userId=${userId}`, {
             method: 'GET',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: await getAuthHeaders(),
         });
 
         if (!response.ok) {
@@ -185,9 +192,7 @@ export const cancelSubscription = async (
         const endpoint = getFunctionsUrl('cancelSubscription');
         const response = await fetch(endpoint, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: await getAuthHeaders(),
             body: JSON.stringify({
                 subscriptionId,
                 cancelImmediately,
@@ -224,9 +229,7 @@ export const createBillingPortalSession = async (
         const endpoint = getFunctionsUrl('createPortalSession');
         const response = await fetch(endpoint, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: await getAuthHeaders(),
             body: JSON.stringify({
                 customerId,
                 returnUrl,

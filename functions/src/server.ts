@@ -11,6 +11,34 @@ if (!admin.apps.length) {
     admin.initializeApp();
 }
 
+// Middleware
+const corsMiddleware = cors({
+    origin: process.env.ALLOWED_ORIGINS?.split(',') || true,
+    methods: ['GET', 'POST', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+});
+
+async function authenticate(req: express.Request, res: express.Response, next: express.NextFunction) {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith('Bearer ')) {
+        console.error('Missing or invalid Authorization header');
+        res.status(401).json({ error: 'Unauthorized: Missing or invalid token' });
+        return;
+    }
+
+    const idToken = authHeader.split('Bearer ')[1];
+    try {
+        const decodedToken = await admin.auth().verifyIdToken(idToken);
+        (req as any).user = decodedToken;
+        next();
+    } catch (error) {
+        console.error('Error verifying ID token:', error);
+        res.status(401).json({ error: 'Unauthorized: Invalid token' });
+    }
+}
+
+app.use(corsMiddleware);
+
 // Initialize Stripe
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
     apiVersion: '2023-10-16',
@@ -36,6 +64,7 @@ async function handleSubscriptionUpdate(subscription: Stripe.Subscription) {
     if (!userId) return;
 
     const userRef = admin.firestore().doc(`users/${userId}`);
+    const privateRef = userRef.collection('private').doc('data');
     const price = subscription.items.data[0]?.price;
 
     const subscriptionData = {
@@ -50,11 +79,17 @@ async function handleSubscriptionUpdate(subscription: Stripe.Subscription) {
         stripeCustomerId: subscription.customer as string,
     };
 
-    await userRef.update({
+    // Store sensitive data in private subcollection
+    await privateRef.set({
         subscription: subscriptionData,
+        stripeCustomerId: subscriptionData.stripeCustomerId,
+        lastSubscriptionUpdate: admin.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+
+    // Store only minimal non-sensitive status in root user doc for UI gating
+    await userRef.update({
         subscriptionStatus: subscription.status,
         subscriptionTier: subscriptionData.tier,
-        lastSubscriptionUpdate: admin.firestore.FieldValue.serverTimestamp(),
     });
 }
 
@@ -74,8 +109,13 @@ async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
     if (!userId) return;
 
     const userRef = admin.firestore().doc(`users/${userId}`);
-    await userRef.update({
+    const privateRef = userRef.collection('private').doc('data');
+
+    await privateRef.update({
         subscription: admin.firestore.FieldValue.delete(),
+    });
+
+    await userRef.update({
         subscriptionStatus: 'canceled',
         subscriptionTier: 'free',
     });
@@ -98,18 +138,19 @@ async function handlePaymentFailed(invoice: Stripe.Invoice) {
 
     if (userId) {
         const userRef = admin.firestore().doc(`users/${userId}`);
+        const privateRef = userRef.collection('private').doc('data');
+
+        await privateRef.update({
+            lastPaymentFailed: admin.firestore.FieldValue.serverTimestamp(),
+        });
+
         await userRef.update({
             subscriptionStatus: subscription.status,
-            lastPaymentFailed: admin.firestore.FieldValue.serverTimestamp(),
         });
     }
 }
 
-// Middleware
-const corsMiddleware = cors({ origin: true });
-app.use(corsMiddleware);
-
-// Webhook endpoint (needs raw body)
+// Webhook endpoint (needs raw body) - NOT protected by 'authenticate' as it uses Stripe signature
 app.post('/stripeWebhook', express.raw({ type: 'application/json' }), async (req, res) => {
     const sig = req.headers['stripe-signature'] as string;
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -172,9 +213,10 @@ app.post('/stripeWebhook', express.raw({ type: 'application/json' }), async (req
 app.use(express.json());
 
 // Create Checkout Session
-app.post('/createCheckoutSession', async (req, res) => {
+app.post('/createCheckoutSession', authenticate, async (req, res) => {
     try {
         const { priceId, userId, successUrl, cancelUrl, metadata } = req.body;
+        const authenticatedUser = (req as any).user;
 
         if (!priceId) {
             return res.status(400).json({ error: 'priceId is required' });
@@ -182,6 +224,11 @@ app.post('/createCheckoutSession', async (req, res) => {
 
         if (!userId) {
             return res.status(400).json({ error: 'userId is required' });
+        }
+
+        // AUTHORIZATION: Ensure user can only create session for themselves
+        if (userId !== authenticatedUser.uid) {
+            return res.status(403).json({ error: 'Forbidden: Cannot create session for another user' });
         }
 
         // Verify user exists in Firestore
@@ -193,11 +240,26 @@ app.post('/createCheckoutSession', async (req, res) => {
         }
 
         // Get or create Stripe customer
-        let customerId: string;
+        let customerId: string | undefined;
         const userData = userDoc.data();
 
-        if (userData?.stripeCustomerId) {
+        // 1. Check private subcollection first (New way)
+        const privateRef = userRef.collection('private').doc('data');
+        const privateDoc = await privateRef.get();
+        if (privateDoc.exists) {
+            customerId = privateDoc.data()?.stripeCustomerId;
+        }
+
+        // 2. Fallback to root doc (Migration support)
+        if (!customerId && userData?.stripeCustomerId) {
             customerId = userData.stripeCustomerId;
+            // Migrate to private subcollection
+            await privateRef.set({ stripeCustomerId: customerId }, { merge: true });
+            // Clean up root doc eventually (optional: await userRef.update({ stripeCustomerId: admin.firestore.FieldValue.delete() }))
+        }
+
+        if (customerId) {
+            // Already have a customerId
         } else {
             // Create new Stripe customer
             const customer = await stripe.customers.create({
@@ -210,8 +272,8 @@ app.post('/createCheckoutSession', async (req, res) => {
 
             customerId = customer.id;
 
-            // Save customer ID to Firestore
-            await userRef.update({ stripeCustomerId: customerId });
+            // Save customer ID to PRIVATE subcollection
+            await privateRef.set({ stripeCustomerId: customerId }, { merge: true });
         }
 
         // Create checkout session
@@ -253,12 +315,18 @@ app.post('/createCheckoutSession', async (req, res) => {
 });
 
 // Get Subscription Status
-app.get('/getSubscriptionStatus', async (req, res) => {
+app.get('/getSubscriptionStatus', authenticate, async (req, res) => {
     try {
         const userId = req.query.userId as string;
+        const authenticatedUser = (req as any).user;
 
         if (!userId) {
             return res.status(400).json({ error: 'userId is required' });
+        }
+
+        // AUTHORIZATION: Ensure user can only get status for themselves
+        if (userId !== authenticatedUser.uid) {
+            return res.status(403).json({ error: 'Forbidden: Cannot access another user\'s subscription status' });
         }
 
         // Get user from Firestore
@@ -269,8 +337,12 @@ app.get('/getSubscriptionStatus', async (req, res) => {
             return res.status(404).json({ error: 'User not found' });
         }
 
+        // Get subscription info from PRIVATE subcollection or root (migration)
+        const privateRef = userRef.collection('private').doc('data');
+        const privateDoc = await privateRef.get();
         const userData = userDoc.data();
-        const stripeCustomerId = userData?.stripeCustomerId;
+
+        let stripeCustomerId = privateDoc.data()?.stripeCustomerId || userData?.stripeCustomerId;
 
         if (!stripeCustomerId) {
             return res.status(200).json({ subscription: null });
@@ -303,9 +375,14 @@ app.get('/getSubscriptionStatus', async (req, res) => {
             stripeCustomerId: stripeCustomerId,
         };
 
-        // Update Firestore with subscription data
-        await userRef.update({
+        // Update PRIVATE subcollection
+        await privateRef.set({
             subscription: subscriptionData,
+            stripeCustomerId: stripeCustomerId,
+        }, { merge: true });
+
+        // Update minimal public status
+        await userRef.update({
             subscriptionStatus: subscription.status,
             subscriptionTier: subscriptionData.tier,
         });
@@ -320,12 +397,19 @@ app.get('/getSubscriptionStatus', async (req, res) => {
 });
 
 // Cancel Subscription
-app.post('/cancelSubscription', async (req, res) => {
+app.post('/cancelSubscription', authenticate, async (req, res) => {
     try {
         const { subscriptionId, cancelImmediately } = req.body;
+        const authenticatedUser = (req as any).user;
 
         if (!subscriptionId) {
             return res.status(400).json({ error: 'subscriptionId is required' });
+        }
+
+        // First, retrieve the subscription to check ownership
+        const subscriptionToCancel = await stripe.subscriptions.retrieve(subscriptionId);
+        if (subscriptionToCancel.metadata?.firebaseUserId !== authenticatedUser.uid) {
+            return res.status(403).json({ error: 'Forbidden: Cannot cancel another user\'s subscription' });
         }
 
         let subscription: Stripe.Subscription;
@@ -344,9 +428,15 @@ app.post('/cancelSubscription', async (req, res) => {
         const userId = subscription.metadata?.firebaseUserId;
         if (userId) {
             const userRef = admin.firestore().doc(`users/${userId}`);
+            const privateRef = userRef.collection('private').doc('data');
+
+            await privateRef.update({
+                'subscription.status': subscription.status,
+                'subscription.cancelAtPeriodEnd': subscription.cancel_at_period_end,
+            });
+
             await userRef.update({
                 subscriptionStatus: subscription.status,
-                cancelAtPeriodEnd: subscription.cancel_at_period_end,
             });
         }
 
@@ -367,12 +457,19 @@ app.post('/cancelSubscription', async (req, res) => {
 });
 
 // Create Billing Portal Session
-app.post('/createPortalSession', async (req, res) => {
+app.post('/createPortalSession', authenticate, async (req, res) => {
     try {
         const { customerId, returnUrl } = req.body;
+        const authenticatedUser = (req as any).user;
 
         if (!customerId) {
             return res.status(400).json({ error: 'customerId is required' });
+        }
+
+        // AUTHORIZATION: Verify the customer belongs to the authenticated user
+        const customer = await stripe.customers.retrieve(customerId);
+        if ((customer as any).metadata?.firebaseUserId !== authenticatedUser.uid) {
+            return res.status(403).json({ error: 'Forbidden: Cannot access another user\'s billing portal' });
         }
 
         const session = await stripe.billingPortal.sessions.create({

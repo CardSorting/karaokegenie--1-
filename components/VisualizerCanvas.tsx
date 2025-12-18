@@ -10,6 +10,8 @@ interface VisualizerCanvasProps {
   height: number;
   isPlaying: boolean;
   analyser: AnalyserNode | null;
+  showWatermark?: boolean;
+  duration: number;
 }
 
 export interface VisualizerHandle {
@@ -24,6 +26,8 @@ const VisualizerCanvas = forwardRef<VisualizerHandle, VisualizerCanvasProps>(({
   height,
   isPlaying,
   analyser,
+  showWatermark = false,
+  duration,
 }, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<VisualizerRenderer | null>(null);
@@ -62,7 +66,7 @@ const VisualizerCanvas = forwardRef<VisualizerHandle, VisualizerCanvasProps>(({
   useEffect(() => {
     const loop = () => {
       if (rendererRef.current) {
-        rendererRef.current.render(currentTime, lyrics, scenes, analyser);
+        rendererRef.current.render(currentTime, lyrics, scenes, analyser, showWatermark, duration);
       }
       reqIdRef.current = requestAnimationFrame(loop);
     };

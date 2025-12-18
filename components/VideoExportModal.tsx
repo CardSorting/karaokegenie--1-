@@ -73,7 +73,9 @@ export const PublishModal: React.FC<PublishModalProps> = ({
                 (percent) => {
                     // Rendering is 0-60% of total progress
                     setProgress(percent * 0.6);
-                }
+                },
+                currentUser.subscriptionTier === 'free' || !currentUser.subscriptionTier,
+                currentUser.subscriptionTier || 'free'
             );
 
             if (abortControllerRef.current?.signal.aborted) {

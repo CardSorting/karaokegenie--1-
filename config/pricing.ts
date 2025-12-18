@@ -11,8 +11,8 @@ export const PRICING_TIERS: PricingTier[] = [
         currency: 'USD',
         interval: 'month',
         features: [
-            { text: '3 songs per month', included: true },
-            { text: '30-second duration limit', included: true },
+            { text: '3 songs per day', included: true },
+            { text: '60-second duration limit', included: true },
             { text: 'Standard audio quality', included: true },
             { text: 'Watermarked videos', included: true },
             { text: 'Public profile', included: true },

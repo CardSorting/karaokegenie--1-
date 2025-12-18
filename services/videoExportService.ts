@@ -9,12 +9,14 @@ import {
 } from 'mediabunny';
 
 const FPS = 30;
-const VIDEO_BITRATE = 6_000_000; // 6 Mbps
 const AUDIO_BITRATE = 128_000; // 128 kbps
 
-// 9:16 aspect ratio for TikTok/Reels style
-const CANVAS_WIDTH = 1080;
-const CANVAS_HEIGHT = 1920;
+// Quality Profiles
+const QUALITY_PROFILES = {
+    free: { width: 720, height: 1280, bitrate: 3_000_000 },
+    pro: { width: 1080, height: 1920, bitrate: 6_000_000 },
+    premium: { width: 2160, height: 3840, bitrate: 12_000_000 },
+};
 
 export type ProgressCallback = (percent: number) => void;
 
@@ -67,7 +69,9 @@ const preloadImages = async (scenes: Scene[]): Promise<Map<string, HTMLImageElem
 export const renderKaraokeVideoToMp4 = async (
     video: KaraokeVideo,
     signal: AbortSignal,
-    onProgress: ProgressCallback
+    onProgress: ProgressCallback,
+    showWatermark: boolean = false,
+    qualityTier: 'free' | 'pro' | 'premium' = 'free'
 ): Promise<Blob> => {
 
     // 1. Validation & Setup
@@ -87,7 +91,10 @@ export const renderKaraokeVideoToMp4 = async (
 
     onProgress(12);
 
-    // 4. Setup Canvas for rendering
+    // 4. Setup Quality & Canvas
+    const profile = QUALITY_PROFILES[qualityTier] || QUALITY_PROFILES.free;
+    const { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, bitrate: VIDEO_BITRATE } = profile;
+
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_WIDTH;
     canvas.height = CANVAS_HEIGHT;
@@ -148,7 +155,7 @@ export const renderKaraokeVideoToMp4 = async (
 
             // Render frame using the visualizer
             // Note: Pass null for analyser since we're not doing real-time audio analysis during export
-            renderer.render(timeInSeconds, video.lyrics, video.scenes, null);
+            renderer.render(timeInSeconds, video.lyrics, video.scenes, null, showWatermark, duration);
 
             // Add frame to video source - mediabunny handles encoding internally
             // Force keyframe every 2 seconds

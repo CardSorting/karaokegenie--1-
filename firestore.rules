@@ -57,8 +57,9 @@ service cloud.firestore {
 
     // USERS COLLECTION
     match /users/{userId} {
-      // Public read access for the feed/profiles
-      allow read: if true;
+      // Read access: Authenticated users can view other profiles
+      // Best practice: Move sensitive fields like stripeCustomerId to a private subcollection
+      allow read: if isAuthenticated();
 
       // Create: User can create their own profile on signup
       allow create: if isOwner(userId) 
@@ -74,6 +75,11 @@ service cloud.firestore {
 
       // Bookmark subcollection
       match /bookmarks/{videoId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Private data subcollection (Stripe IDs, sensitive metrics)
+      match /private/data {
         allow read, write: if isOwner(userId);
       }
     }
@@ -93,7 +99,7 @@ service cloud.firestore {
                     && isValidGenre(request.resource.data.genre)
                     && isValidTimestamp(request.resource.data.createdAt)
                     && (
-                      // Free Tier: Allow up to 3 full songs (6 mins / 360 seconds)
+                      // Free Tier: Allow up to 3 songs per day (6 mins / 360 seconds duration limit)
                       // Note: "3 songs" count limit is enforced via Application Logic / Generation Credit System
                       request.resource.data.duration <= 360 || 
                       // Paid Tier: No strict duration limit enforced here

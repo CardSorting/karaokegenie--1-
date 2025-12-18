@@ -25,9 +25,9 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, onPublishSuccess, o
         currentStep, setCurrentStep,
         selectedStyle, setSelectedStyle,
         aspectRatio, scenes, setScenes,
-        processingStatus,
+        processingStatus, errorMsg,
         audioSrc, audioFile, parsedLyrics,
-        handleUpload, resetStudio,
+        handleUpload, resetStudio, tier,
 
         // Player
         audioRef, analyser, isPlaying, currentTime, duration, seek, togglePlay
@@ -81,6 +81,13 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, onPublishSuccess, o
                         <h1 className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-200 via-white to-indigo-200, tracking-tighter mb-2">Create</h1>
                         <p className="text-slate-400">Upload a song to create a karaoke video</p>
                     </div>
+
+                    {errorMsg && (
+                        <div className="w-full max-w-sm mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm animate-shake">
+                            <p className="font-bold mb-1">Upload Failed</p>
+                            <p className="opacity-80 text-xs">{errorMsg}</p>
+                        </div>
+                    )}
 
                     <div className="w-full max-w-sm space-y-6">
                         <div>
@@ -168,6 +175,8 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, onPublishSuccess, o
                                 height={canvasH}
                                 isPlaying={isPlaying}
                                 analyser={analyser}
+                                showWatermark={tier === 'free'}
+                                duration={duration}
                             />
                         </div>
                     </div>
