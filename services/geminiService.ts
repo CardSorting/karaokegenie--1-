@@ -21,6 +21,7 @@ export const generateBackgroundImage = async (prompt: string, aspectRatio: strin
 
 export const generateLrcFromAudio = async (audioBase64: string, mimeType: string): Promise<string> => {
   const ai = getClient();
+  console.log(`[Gemini] Starting lyric transcription for ${mimeType}...`);
   const response = await ai.models.generateContent({
     model: 'gemini-3-flash-preview',
     contents: {
@@ -32,12 +33,14 @@ export const generateLrcFromAudio = async (audioBase64: string, mimeType: string
   });
 
   let text = response.text || "";
+  console.log(`[Gemini] Lyric transcription complete. Length: ${text.length}`);
   return text.replace(/```lrc/g, '').replace(/```/g, '').trim();
 };
 
 export const generateStoryboardFromAudio = async (audioBase64: string, mimeType: string, style: string): Promise<any[]> => {
   const ai = getClient();
   const styleDesc = STYLES_CONFIG[style] || "";
+  console.log(`[Gemini] Starting storyboard generation for style: ${style}...`);
 
   const response = await ai.models.generateContent({
     model: 'gemini-2.5-flash',
@@ -55,7 +58,10 @@ export const generateStoryboardFromAudio = async (audioBase64: string, mimeType:
   });
 
   try {
-    return JSON.parse(response.text || "[]");
+    const text = response.text || "[]";
+    const scenes = JSON.parse(text);
+    console.log(`[Gemini] Storyboard generation complete. Generated ${scenes.length} scenes.`);
+    return scenes;
   } catch (e) {
     console.error("Failed to parse storyboard JSON", e);
     return [];

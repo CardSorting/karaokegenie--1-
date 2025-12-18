@@ -60,18 +60,21 @@ export const useCreationStudio = () => {
         try {
             setProcessingStatus({ lyrics: 'loading', storyboard: 'loading' });
 
-            const result = await videoService.generateAssets(file, selectedStyle);
+            const result = await videoService.generateAssets(file, selectedStyle, (progress) => {
+                setProcessingStatus(prev => ({ ...prev, ...progress }));
+            });
 
             setLrcContent(result.lrcContent);
             setParsedLyrics(result.parsedLyrics);
             setScenes(result.scenes);
 
+            // Final check to ensure all are success (in case they finished but callback didn't run last)
             setProcessingStatus({ lyrics: 'success', storyboard: 'success' });
             setTimeout(() => setCurrentStep('studio'), 800);
         } catch (err: any) {
             setErrorMsg(err.message);
             setProcessingStatus({ lyrics: 'error', storyboard: 'error' });
-            setCurrentStep('upload');
+            // Don't immediately redirect, let the user see the error in ProcessingStep
         }
     };
 

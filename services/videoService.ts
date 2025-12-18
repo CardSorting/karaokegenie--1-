@@ -2,7 +2,7 @@ import { generateLrcFromAudio, generateStoryboardFromAudio } from './geminiServi
 import { extractBase64Data, fileToBase64 } from '../utils/fileUtils';
 import { parseLrc } from '../utils/lrcParser';
 import { logger } from '../utils/observability';
-import { Scene, LyricLine } from '../types';
+import { Scene, LyricLine, ProcessingState } from '../types';
 
 export interface VideoGenerationResult {
     lrcContent: string;
@@ -14,17 +14,38 @@ export interface VideoGenerationResult {
  * Service to orchestrate the generation of video assets (lyrics and storyboards).
  */
 export const videoService = {
-    async generateAssets(file: File, style: string): Promise<VideoGenerationResult> {
+    async generateAssets(
+        file: File,
+        style: string,
+        onProgress?: (status: Partial<ProcessingState>) => void
+    ): Promise<VideoGenerationResult> {
         const stopTimer = logger.startTimer('Video Asset Generation');
         logger.trackEvent('video_generation_started', { fileName: file.name, style });
 
         try {
             const base64Data = extractBase64Data(await fileToBase64(file));
 
-            const [lyricsRes, storyboardRes] = await Promise.allSettled([
-                generateLrcFromAudio(base64Data, file.type),
-                generateStoryboardFromAudio(base64Data, file.type, style)
-            ]);
+            const lyricsTask = generateLrcFromAudio(base64Data, file.type)
+                .then(res => {
+                    onProgress?.({ lyrics: 'success' });
+                    return { status: 'fulfilled' as const, value: res };
+                })
+                .catch(err => {
+                    onProgress?.({ lyrics: 'error' });
+                    return { status: 'rejected' as const, reason: err };
+                });
+
+            const storyboardTask = generateStoryboardFromAudio(base64Data, file.type, style)
+                .then(res => {
+                    onProgress?.({ storyboard: 'success' });
+                    return { status: 'fulfilled' as const, value: res };
+                })
+                .catch(err => {
+                    onProgress?.({ storyboard: 'error' });
+                    return { status: 'rejected' as const, reason: err };
+                });
+
+            const [lyricsRes, storyboardRes] = await Promise.all([lyricsTask, storyboardTask]);
 
             let lrcContent = "";
             let parsedLyrics: LyricLine[] = [];
@@ -33,7 +54,7 @@ export const videoService = {
                 parsedLyrics = parseLrc(lyricsRes.value);
             } else {
                 logger.trackError('Lyrics generation failed', { error: lyricsRes.reason });
-                lrcContent = "[00:00.00] (Generation failed)";
+                lrcContent = "[00:00.00] (Transcription unavailable)";
             }
 
             let scenes: Scene[] = [];
@@ -50,8 +71,9 @@ export const videoService = {
                     status: 'pending' as const
                 }));
             } else {
-                logger.trackError('Storyboard generation failed', { error: storyboardRes.reason });
-                throw new Error("Storyboard generation failed");
+                const errorStr = storyboardRes.reason?.message || String(storyboardRes.reason);
+                logger.trackError('Storyboard generation failed', { error: errorStr });
+                throw new Error(`Visual generation failed: ${errorStr}`);
             }
 
             stopTimer();
