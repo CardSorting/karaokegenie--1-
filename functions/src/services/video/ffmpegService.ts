@@ -55,10 +55,13 @@ export class FFmpegService {
         builder.addOutputOption(`-vf ${vf}`);
 
         // 3. Setup Encoding Options
+        // 3. Setup Encoding Options
         builder
-            .setVideoCodec('libx264', 'fast', 'yuv420p')
+            .setVideoCodec('libx264', 'medium', 'yuv420p') // Balanced preset
             .setAudioCodec('aac', '192k')
             .addOutputOption('-shortest')
+            .addOutputOption('-crf 23') // High quality, reasonable size
+            .addOutputOption('-movflags +faststart') // Enable instant web playback
             .setOutput(outputPath);
 
         const config = builder.build();
@@ -70,21 +73,32 @@ export class FFmpegService {
             config.inputs.forEach((input, i) => {
                 cmd.input(input);
                 if (config.inputOptions[i] && config.inputOptions[i].length > 0) {
-                    // Split options string if multiple options in one string or pass array
-                    // Builder stored as array of strings, but inputOptions expects array of strings or single string
-                    // We stored as array of strings in builder (logic inside addInput)
                     cmd.inputOptions(config.inputOptions[i]);
-                    // Actually builder stores string[] for inputOptions. 
-                    // Let's verify builder logic: this.inputOptions.push(options); -> options is string[]
                 }
             });
 
             // Apply output options
             cmd.outputOptions(config.outputOptions);
 
+            const startTime = Date.now();
+
             cmd.save(config.output)
                 .on('start', (commandLine) => console.log('[FFmpegService] Command:', commandLine))
-                .on('end', () => resolve())
+                .on('progress', (progress) => {
+                    // Log progress every ~10% or periodically could be too noisy for Cloud Logging if logging every frame.
+                    // fluent-ffmpeg 'progress' event fires frequently.
+                    // We'll just rely on the 'percent' field if available, but it might be undefined if total duration isn't known.
+                    // Safe approach: console log every few seconds or just simple progress.
+                    // For now, let's log if percent is defined.
+                    if (progress.percent && Math.floor(progress.percent) % 20 === 0) {
+                        console.log(`[FFmpegService] Processing: ${Math.floor(progress.percent)}% done`);
+                    }
+                })
+                .on('end', () => {
+                    const duration = (Date.now() - startTime) / 1000;
+                    console.log(`[FFmpegService] Render completed in ${duration}s`);
+                    resolve();
+                })
                 .on('error', (err) => {
                     console.error('[FFmpegService] Error:', err);
                     reject(err);

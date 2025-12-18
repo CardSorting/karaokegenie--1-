@@ -7,6 +7,8 @@ import { ffmpegService } from './ffmpegService';
 import { gcsService } from '../storage/gcsService';
 import { mediaService } from './core/MediaService';
 import { subtitleService } from './core/SubtitleService';
+import { Logger } from '../../utils/observability';
+
 
 export interface RenderRequest {
     audioUrl: string;
@@ -20,10 +22,12 @@ export class VideoAssemblyService {
 
     async assembleVideo(request: RenderRequest): Promise<{ url: string; duration: number }> {
         const jobId = uuidv4();
+        Logger.event('video_assembly_start', { jobId });
+
+
+
         const workDir = path.join(os.tmpdir(), `render-${jobId}`);
         await fs.ensureDir(workDir);
-
-        console.log(`[VideoAssemblyService] Starting job ${jobId}`);
 
         try {
             // 1. Download Resources (Audio + Images)
@@ -31,7 +35,11 @@ export class VideoAssemblyService {
             // Collect all unique URLs: Audio + all Scene images
             const imageUrls = request.scenes.map(s => s.imageUrl).filter(url => !!url);
 
-            console.log(`[VideoAssemblyService] Processing ${request.scenes.length} scenes with ${imageUrls.length} valid images`);
+            Logger.event('video_assembly_processing_scenes', {
+                jobId,
+                sceneCount: request.scenes.length,
+                imageCount: imageUrls.length
+            });
 
             const audioPath = path.join(workDir, 'audio.mp3');
             const urlToPathMap = await mediaService.downloadResources(imageUrls, workDir, 'image');
@@ -50,7 +58,7 @@ export class VideoAssemblyService {
                 const imgPath = urlToPathMap.get(scene.imageUrl); // Look up local path
 
                 if (!imgPath) {
-                    console.warn(`[VideoAssemblyService] Missing image for scene at ${scene.time}s`);
+                    Logger.warn(`[VideoAssemblyService] Missing image for scene at ${scene.time}s`, { jobId });
                     continue;
                 }
 
@@ -73,7 +81,7 @@ export class VideoAssemblyService {
 
             const concatFilePath = path.join(workDir, 'images.txt');
             // Debug the concat file content
-            console.log(`[VideoAssemblyService] Concat file content:\n${concatList}`);
+            // console.log(`[VideoAssemblyService] Concat file content:\n${concatList}`); // Verbose
             await fs.writeFile(concatFilePath, concatList);
 
             // 3. Generate Subtitles
@@ -82,6 +90,7 @@ export class VideoAssemblyService {
             await fs.writeFile(srtPath, srtContent);
 
             // 4. Render Video
+            Logger.event('video_assembly_rendering_start', { jobId });
             const outputPath = path.join(workDir, 'output.mp4');
             const width = request.resolution === '1080p' ? 1920 : 1280;
             const height = request.resolution === '1080p' ? 1080 : 720;
@@ -91,6 +100,7 @@ export class VideoAssemblyService {
                 height,
                 subtitlesPath: srtPath
             });
+            Logger.event('video_assembly_rendering_complete', { jobId });
 
             // 5. Upload to Storage
             const destination = `rendered_videos/${jobId}.mp4`;
@@ -99,8 +109,8 @@ export class VideoAssemblyService {
 
             return { url, duration };
 
-        } catch (error) {
-            console.error(`[VideoAssemblyService] Job ${jobId} failed:`, error);
+        } catch (error: any) {
+            Logger.error(`[VideoAssemblyService] Job failed`, error, { jobId });
             throw error;
         } finally {
             // Cleanup

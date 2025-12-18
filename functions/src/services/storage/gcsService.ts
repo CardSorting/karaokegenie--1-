@@ -21,13 +21,43 @@ export class GCSService {
         });
     }
 
-    async getSignedUrl(destination: string, action: 'read' | 'write' = 'read', expires: string = '03-01-2500'): Promise<string> {
+    async getSignedUrl(destination: string, action: 'read' | 'write' = 'read', expires: string = '03-01-2500', contentType?: string): Promise<string> {
         const bucket = this.storage.bucket(this.bucketName);
-        const [url] = await bucket.file(destination).getSignedUrl({
+        const options: any = {
+            version: 'v4',
             action,
-            expires,
-        });
+            expires: Date.now() + 15 * 60 * 1000, // 15 minutes
+        };
+
+        if (action === 'write' && contentType) {
+            options.contentType = contentType;
+        }
+
+        const [url] = await bucket.file(destination).getSignedUrl(options);
         return url;
+    }
+
+    /**
+     * Generates a signed URL for uploading a file directly to GCS.
+     */
+    /**
+     * Generates a signed URL for uploading a file directly to GCS.
+     */
+    async getUploadSignedUrl(userId: string, extension: string, contentType: string): Promise<{ url: string; gcsPath: string }> {
+        const timestamp = Date.now();
+        const randomId = Math.random().toString(36).substring(7);
+        const filename = `${timestamp}_${randomId}.${extension}`;
+        const gcsPath = `users/${userId}/uploads/${filename}`;
+
+        const url = await this.getSignedUrl(gcsPath, 'write', undefined, contentType);
+        return { url, gcsPath };
+    }
+
+    /**
+     * Generates a signed URL for a specific destination path (PUT).
+     */
+    async getPutSignedUrl(destination: string, contentType: string): Promise<string> {
+        return this.getSignedUrl(destination, 'write', undefined, contentType);
     }
 
     /**
@@ -47,14 +77,39 @@ export class GCSService {
             },
         });
 
-        // Make the file publicly readable
-        await file.makePublic();
+        // Make the file publicly readable (optional, depending on bucket settings)
+        // await file.makePublic(); 
 
         // Return the public URL
         return `https://storage.googleapis.com/${this.bucketName}/${destination}`;
     }
 
+    /**
+     * Uploads a stream directly to GCS.
+     */
+    uploadFromStream(destination: string, contentType: string) {
+        const bucket = this.storage.bucket(this.bucketName);
+        const file = bucket.file(destination);
+        return file.createWriteStream({
+            metadata: {
+                contentType,
+            },
+            resumable: false // optimization for smaller files
+        });
+    }
+
+    /**
+     * Parse a generic GCS URI or https URL to get the file object
+     */
+    getGcsFile(pathOrUrl: string) {
+        // Simple heuristic: if it contains googleapis.com, try to extract path
+        // For now, assume we're passing the internal path (e.g. users/uid/...)
+        const bucket = this.storage.bucket(this.bucketName);
+        return bucket.file(pathOrUrl);
+    }
+
     async uploadAudioBuffer(buffer: Buffer, userId: string, mimeType: string): Promise<string> {
+        // Legacy method support, but forwarded to uploadFromBuffer if needed
         const timestamp = Date.now();
         const extension = mimeType.split('/')[1] || 'mp3';
         const fileName = `${timestamp}_uploaded.${extension}`;

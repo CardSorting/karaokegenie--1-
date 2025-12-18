@@ -26,3 +26,5 @@ export interface GenerationContext extends Record<string, any> {
     requestId: string;
     userId?: string;
 }
+
+export type AspectRatio = '16:9' | '9:16' | '1:1' | '4:5';

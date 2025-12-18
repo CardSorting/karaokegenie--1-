@@ -1,4 +1,3 @@
-import { extractBase64Data, fileToBase64 } from '../../utils/fileUtils';
 import { parseLrc } from '../../utils/lrcParser';
 import { logger } from '../../utils/observability';
 import { getApiUrl, getAuthHeaders } from '../../utils/api';
@@ -12,6 +11,54 @@ export interface VideoGenerationResult {
 }
 
 export const videoService = {
+    /**
+     * Get a signed Upload URL from the backend
+     */
+    async getUploadUrl(extension: string, contentType: string): Promise<{ url: string; gcsPath: string }> {
+        const apiUrl = getApiUrl('get-upload-url');
+        const headers = await getAuthHeaders();
+
+        const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ extension, contentType })
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to get upload URL: ${response.statusText}`);
+        }
+
+        return response.json();
+    },
+
+    /**
+     * Upload file directly to GCS via signed URL
+     */
+    async uploadFileToGCS(file: File, uploadUrl: string, onProgress?: (progress: number) => void): Promise<void> {
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('PUT', uploadUrl);
+            xhr.setRequestHeader('Content-Type', file.type);
+
+            xhr.upload.onprogress = (e) => {
+                if (e.lengthComputable && onProgress) {
+                    onProgress((e.loaded / e.total) * 100);
+                }
+            };
+
+            xhr.onload = () => {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    resolve();
+                } else {
+                    reject(new Error(`Upload failed with status ${xhr.status}`));
+                }
+            };
+
+            xhr.onerror = () => reject(new Error('Network error during upload'));
+            xhr.send(file);
+        });
+    },
+
     async generateAssets(
         file: File,
         style: string,
@@ -22,12 +69,20 @@ export const videoService = {
         logger.trackEvent('video_generation_started', { fileName: file.name, style, aspectRatio });
 
         try {
-            // Phase 1: Uploading
-            onProgress?.({ status: 'loading', phase: 'uploading', message: 'Preparing audio file...' });
+            // Phase 1: Get Upload URL
+            onProgress?.({ status: 'loading', phase: 'uploading', message: 'Initiating upload...' });
 
-            const base64Data = extractBase64Data(await fileToBase64(file));
+            const extension = file.name.split('.').pop() || 'mp3';
+            const { url: uploadUrl, gcsPath } = await this.getUploadUrl(extension, file.type);
 
-            // Phase 2: Generating
+            // Phase 2: Upload File
+            onProgress?.({ phase: 'uploading', message: 'Uploading audio file...' });
+            await this.uploadFileToGCS(file, uploadUrl, (percent) => {
+                // Optional: Granular progress update if the UI supports it
+                // e.g. onProgress({ message: `Uploading ${Math.round(percent)}%...` });
+            });
+
+            // Phase 3: Generating Assets (Processing)
             onProgress?.({ phase: 'generating', message: 'AI generating lyrics and storyboard...' });
 
             const apiUrl = getApiUrl('generateVideoAssets');
@@ -37,7 +92,7 @@ export const videoService = {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({
-                    audioBase64: base64Data,
+                    gcsPath, // Send path instead of base64
                     mimeType: file.type,
                     style,
                     aspectRatio
@@ -49,12 +104,12 @@ export const videoService = {
                 throw new Error(errorData.error || `Server error: ${response.statusText}`);
             }
 
-            // Phase 3: Processing images (returned from backend)
+            // Phase 4: Processing images (returned from backend)
             onProgress?.({ phase: 'processing_images', message: 'Processing scene images...' });
 
             const { audioUrl, lrcContent, scenes: rawScenes } = await response.json();
 
-            // Phase 4: Finalizing
+            // Phase 5: Finalizing
             onProgress?.({ phase: 'finalizing', message: 'Assembling final output...' });
 
             // Client-side post-processing

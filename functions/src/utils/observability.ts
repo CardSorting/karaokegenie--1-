@@ -39,6 +39,17 @@ export class Logger {
     }
 
     /**
+     * Log a warning with proper stack trace and severity
+     */
+    public static warn(message: string, context?: Record<string, any>): void {
+        console.warn(JSON.stringify({
+            severity: 'WARNING',
+            message,
+            ...context
+        }));
+    }
+
+    /**
      * Log an error with proper stack trace and severity
      */
     public static error(message: string, error?: any, context?: Record<string, any>): void {
@@ -53,6 +64,7 @@ export class Logger {
             ...context
         }));
     }
+
 
     /**
      * Start a performance timer
@@ -75,6 +87,10 @@ export class Logger {
     // Instance methods for context-aware logging
     public event(name: string, data?: Record<string, any>): void {
         Logger.event(name, { ...this.context, ...data });
+    }
+
+    public warn(message: string, context?: Record<string, any>): void {
+        Logger.warn(message, { ...this.context, ...context });
     }
 
     public error(message: string, error?: any, context?: Record<string, any>): void {
