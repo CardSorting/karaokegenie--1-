@@ -25,7 +25,7 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, onPublishSuccess, o
         currentStep, setCurrentStep,
         selectedStyle, setSelectedStyle,
         aspectRatio, scenes, setScenes,
-        processingStatus, errorMsg,
+        processingStatus, errorMsg, setErrorMsg,
         audioSrc, audioFile, parsedLyrics,
         handleUpload, resetStudio, tier,
 
@@ -68,6 +68,41 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, onPublishSuccess, o
     }, [scenes, aspectRatio, setScenes]);
 
 
+    const [isDragging, setIsDragging] = React.useState(false);
+
+    const handleDragOver = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(true);
+    };
+
+    const handleDragLeave = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+    };
+
+    const handleDrop = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+
+        const files = e.dataTransfer.files;
+        if (files && files.length > 0) {
+            const file = files[0];
+            const isAudio = file.type.startsWith('audio/') ||
+                file.name.endsWith('.mp3') ||
+                file.name.endsWith('.wav') ||
+                file.name.endsWith('.m4a');
+
+            if (isAudio) {
+                handleUpload(file);
+            } else {
+                setErrorMsg("Please drop a valid audio file (MP3, WAV, or M4A).");
+            }
+        }
+    };
+
     const canvasW = aspectRatio === '16:9' ? 1920 : 1080;
     const canvasH = aspectRatio === '16:9' ? 1080 : 1920;
 
@@ -95,7 +130,7 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, onPublishSuccess, o
                                 <Palette className="w-4 h-4" /><span>Visual Style</span>
                             </div>
                             <div className="grid grid-cols-2 gap-2">
-                                {ART_STYLES.slice(0, 6).map(style => (
+                                {ART_STYLES.map(style => (
                                     <button
                                         key={style}
                                         onClick={() => setSelectedStyle(style)}
@@ -107,17 +142,48 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, onPublishSuccess, o
                             </div>
                         </div>
 
-                        <label className="group relative cursor-pointer block">
+                        <label
+                            className="group relative cursor-pointer block"
+                            onDragOver={handleDragOver}
+                            onDragLeave={handleDragLeave}
+                            onDrop={handleDrop}
+                        >
                             <input
                                 type="file"
                                 accept="audio/*"
                                 onChange={(e) => e.target.files?.[0] && handleUpload(e.target.files[0])}
                                 className="hidden"
                             />
-                            <div className="bg-slate-900 border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-2xl flex flex-col items-center justify-center gap-3 p-8 transition-all">
-                                <Upload className="w-10 h-10 text-indigo-400" />
-                                <span className="text-slate-200 font-medium">Upload Song</span>
-                                <span className="text-slate-500 text-sm">MP3, WAV, M4A up to 25MB</span>
+                            <div className={`bg-slate-900 border-2 border-dashed rounded-3xl flex flex-col items-center justify-center gap-6 p-12 transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] relative overflow-hidden ${isDragging
+                                ? 'border-indigo-400 bg-indigo-500/10 scale-[1.05] shadow-[0_0_50px_rgba(99,102,241,0.3)]'
+                                : 'border-slate-800 hover:border-indigo-500/50 hover:bg-slate-900/50'
+                                }`}>
+                                {/* Animated background during drag */}
+                                {isDragging && (
+                                    <div className="absolute inset-0 bg-gradient-to-br from-indigo-600/20 via-transparent to-purple-600/20 animate-pulse pointer-events-none" />
+                                )}
+
+                                <div className={`p-6 rounded-2xl transition-all duration-500 ${isDragging ? 'bg-indigo-500 text-white rotate-6 scale-125 shadow-lg shadow-indigo-500/50' : 'bg-slate-800 text-indigo-400'
+                                    }`}>
+                                    <Upload className={`w-10 h-10 ${isDragging ? 'animate-bounce' : 'group-hover:scale-110 transition-transform'}`} />
+                                </div>
+
+                                <div className="text-center relative z-10">
+                                    <span className={`block font-black text-2xl mb-1 tracking-tight transition-all duration-300 ${isDragging ? 'text-white translate-y-[-2px]' : 'text-slate-200'
+                                        }`}>
+                                        {isDragging ? 'Release to Upload' : 'Choose Audio'}
+                                    </span>
+                                    <span className={`text-sm transition-colors duration-300 ${isDragging ? 'text-indigo-200' : 'text-slate-500'
+                                        }`}>
+                                        {isDragging ? 'Drop it like it\'s hot!' : 'MP3, WAV, M4A up to 25MB'}
+                                    </span>
+                                </div>
+
+                                {!isDragging && (
+                                    <div className="mt-2 px-6 py-2 bg-slate-800/80 backdrop-blur-sm rounded-full text-[10px] uppercase tracking-[0.2em] font-black text-slate-500 group-hover:text-indigo-300 group-hover:bg-slate-800 transition-all border border-transparent group-hover:border-indigo-500/20">
+                                        Drag & Drop Anywhere
+                                    </div>
+                                )}
                             </div>
                         </label>
                     </div>

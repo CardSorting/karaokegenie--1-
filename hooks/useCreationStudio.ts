@@ -14,7 +14,7 @@ export const useCreationStudio = () => {
     const tier = subscription?.tier || 'free';
 
     // Config State
-    const [selectedStyle, setSelectedStyle] = useState<string>("Cinematic");
+    const [selectedStyle, setSelectedStyle] = useState<string>("MEOWACC");
     const [aspectRatio] = useState<AspectRatio>('9:16');
     const [scenes, setScenes] = useState<Scene[]>([]);
 

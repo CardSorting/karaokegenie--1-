@@ -463,13 +463,15 @@ app.post('/createPortalSession', authenticate, async (req, res) => {
         const authenticatedUser = (req as any).user;
 
         if (!customerId) {
-            return res.status(400).json({ error: 'customerId is required' });
+            res.status(400).json({ error: 'customerId is required' });
+            return;
         }
 
         // AUTHORIZATION: Verify the customer belongs to the authenticated user
         const customer = await stripe.customers.retrieve(customerId);
         if ((customer as any).metadata?.firebaseUserId !== authenticatedUser.uid) {
-            return res.status(403).json({ error: 'Forbidden: Cannot access another user\'s billing portal' });
+            res.status(403).json({ error: 'Forbidden: Cannot access another user\'s billing portal' });
+            return;
         }
 
         const session = await stripe.billingPortal.sessions.create({
@@ -477,14 +479,219 @@ app.post('/createPortalSession', authenticate, async (req, res) => {
             return_url: returnUrl || req.headers.origin || '',
         });
 
-        return res.status(200).json({
+        res.status(200).json({
             url: session.url,
         });
     } catch (error: any) {
         console.error('Error creating portal session:', error);
-        return res.status(500).json({
+        res.status(500).json({
             error: error.message || 'Failed to create portal session',
         });
+    }
+});
+
+// --- Modal ComfyUI Integration ---
+
+const MODAL_API_URL = process.env.MODAL_API_URL || 'https://cardsorting--comfyui-api-v4-web.modal.run';
+
+const createWorkflow = (prompt: string, width: number, height: number) => ({
+    "1": {
+        "class_type": "UNETLoader",
+        "inputs": {
+            "unet_name": "z_image_turbo_bf16.safetensors",
+            "weight_dtype": "default"
+        }
+    },
+    "2": {
+        "class_type": "CLIPLoader",
+        "inputs": {
+            "clip_name": "qwen_3_4b.safetensors",
+            "type": "lumina2",
+            "device": "default"
+        }
+    },
+    "3": {
+        "class_type": "VAELoader",
+        "inputs": {
+            "vae_name": "ae.safetensors"
+        }
+    },
+    "4": {
+        "class_type": "EmptySD3LatentImage",
+        "inputs": {
+            "width": width,
+            "height": height,
+            "batch_size": 1
+        }
+    },
+    "5": {
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+            "clip": ["2", 0],
+            "text": prompt
+        }
+    },
+    "6": {
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+            "clip": ["2", 0],
+            "text": "low quality, blurry, distorted, low resolution"
+        }
+    },
+    "7": {
+        "class_type": "ModelSamplingAuraFlow",
+        "inputs": {
+            "model": ["1", 0],
+            "shift": 3.0
+        }
+    },
+    "8": {
+        "class_type": "KSampler",
+        "inputs": {
+            "model": ["7", 0],
+            "seed": Math.floor(Math.random() * 1000000000),
+            "steps": 9,
+            "cfg": 1.0,
+            "sampler_name": "res_multistep",
+            "scheduler": "simple",
+            "denoise": 1.0,
+            "positive": ["5", 0],
+            "negative": ["6", 0],
+            "latent_image": ["4", 0]
+        }
+    },
+    "9": {
+        "class_type": "VAEDecode",
+        "inputs": {
+            "samples": ["8", 0],
+            "vae": ["3", 0]
+        }
+    },
+    "10": {
+        "class_type": "SaveImage",
+        "inputs": {
+            "images": ["9", 0],
+            "filename_prefix": "DreamBeesAI"
+        }
+    }
+});
+
+// Generate Image Endpoint
+app.post('/generateImage', authenticate, async (req, res) => {
+    try {
+        const { prompt, aspectRatio } = req.body;
+        if (!prompt) {
+            return res.status(400).json({ error: 'Prompt is required' });
+        }
+
+        // Convert aspect ratio to dimensions
+        let width = 1024;
+        let height = 1024;
+        if (aspectRatio === '9:16') {
+            width = 768;
+            height = 1344;
+        } else if (aspectRatio === '16:9') {
+            width = 1344;
+            height = 768;
+        }
+
+        const workflow = createWorkflow(prompt, width, height);
+
+        // 1. Queue to Modal
+        const queueResponse = await fetch(`${MODAL_API_URL}/prompt`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt: workflow })
+        });
+
+        if (!queueResponse.ok) {
+            const errorText = await queueResponse.text();
+            throw new Error(`Failed to queue to Modal: ${errorText}`);
+        }
+
+        const { prompt_id } = await queueResponse.json() as { prompt_id: string };
+
+        // 2. Poll for completion
+        let filename: string | null = null;
+        let attempts = 0;
+        const maxAttempts = 60; // 5 minutes (5s * 60)
+
+        while (!filename && attempts < maxAttempts) {
+            attempts++;
+            const historyResponse = await fetch(`${MODAL_API_URL}/history/${prompt_id}`);
+            if (!historyResponse.ok) {
+                console.error(`Poll attempt ${attempts} failed`);
+                await new Promise(r => setTimeout(r, 5000));
+                continue;
+            }
+
+            const history = await historyResponse.json() as any;
+            if (history[prompt_id]) {
+                const outputs = history[prompt_id].outputs;
+                for (const nodeId in outputs) {
+                    if (outputs[nodeId].images && outputs[nodeId].images.length > 0) {
+                        filename = outputs[nodeId].images[0].filename;
+                        break;
+                    }
+                }
+            }
+
+            if (!filename) {
+                await new Promise(r => setTimeout(r, 5000));
+            }
+        }
+
+        if (!filename) {
+            return res.status(504).json({ error: 'Generation timed out' });
+        }
+
+        // Return the filename. The client can then use the /image-output/:filename endpoint.
+        // We'll return the full proxy URL to make it easy for the client.
+        const baseUrl = `${req.protocol}://${req.get('host')}`;
+        const imageUrl = `${baseUrl}/image-output/${filename}`;
+
+        res.status(200).json({ imageUrl, filename });
+        return;
+    } catch (error: any) {
+        console.error('Error in /generateImage:', error);
+        res.status(500).json({ error: error.message || 'Internal server error' });
+        return;
+    }
+});
+
+// Proxy Image Output Endpoint
+app.get('/image-output/:filename', async (req, res) => {
+    try {
+        const { filename } = req.params;
+        const imageUrl = `${MODAL_API_URL}/outputs/${filename}`;
+
+        const imageResponse = await fetch(imageUrl);
+        if (!imageResponse.ok) {
+            return res.status(imageResponse.status).send('Failed to fetch image from Modal');
+        }
+
+        // Forward headers
+        const contentType = imageResponse.headers.get('content-type');
+        if (contentType) res.setHeader('Content-Type', contentType);
+
+        const cacheControl = imageResponse.headers.get('cache-control');
+        if (cacheControl) res.setHeader('Cache-Control', cacheControl);
+
+        // Stream the response
+        if (imageResponse.body) {
+            const reader = (imageResponse.body as any).getReader();
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                res.write(value);
+            }
+        }
+        res.end();
+        return;
+    } catch (error: any) {
+        console.error('Error proxying image:', error);
+        res.status(500).send('Internal server error');
+        return;
     }
 });
 

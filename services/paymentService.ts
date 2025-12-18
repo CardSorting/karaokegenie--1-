@@ -27,35 +27,7 @@ export const getStripe = (): Promise<Stripe | null> => {
     return stripePromise;
 };
 
-// Helper to get authentication headers
-const getAuthHeaders = async () => {
-    const user = auth.currentUser;
-    if (!user) return { 'Content-Type': 'application/json' };
-    const token = await user.getIdToken();
-    return {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-    };
-};
-
-// Helper to get Firebase Functions URL
-const getFunctionsUrl = (functionName: string): string => {
-    // Check for explicit API URL first (Cloud Run)
-    const apiUrl = (import.meta as any).env?.VITE_API_URL;
-    if (apiUrl) {
-        return `${apiUrl.replace(/\/$/, '')}/${functionName}`;
-    }
-
-    const projectId = (import.meta as any).env?.VITE_FIREBASE_PROJECT_ID || 'dreambeebee';
-    const region = (import.meta as any).env?.VITE_FIREBASE_REGION || 'us-central1';
-
-    // Check if we're using emulator
-    if ((import.meta as any).env?.VITE_USE_FUNCTIONS_EMULATOR === 'true') {
-        return `http://localhost:5001/${projectId}/${region}/${functionName}`;
-    }
-
-    return `https://${region}-${projectId}.cloudfunctions.net/${functionName}`;
-};
+import { getApiUrl, getAuthHeaders } from '../utils/api';
 
 export interface CheckoutSessionResult {
     success: boolean;
@@ -90,7 +62,7 @@ export const createCheckoutSession = async (
             };
         }
 
-        const endpoint = getFunctionsUrl('createCheckoutSession');
+        const endpoint = getApiUrl('createCheckoutSession');
 
         // Best practice: Create session on backend for security
         const response = await fetch(endpoint, {
@@ -153,7 +125,7 @@ export const getSubscriptionStatus = async (userId: string): Promise<{
     error?: string;
 }> => {
     try {
-        const endpoint = getFunctionsUrl('getSubscriptionStatus');
+        const endpoint = getApiUrl('getSubscriptionStatus');
         const response = await fetch(`${endpoint}?userId=${userId}`, {
             method: 'GET',
             headers: await getAuthHeaders(),
@@ -189,7 +161,7 @@ export const cancelSubscription = async (
     error?: string;
 }> => {
     try {
-        const endpoint = getFunctionsUrl('cancelSubscription');
+        const endpoint = getApiUrl('cancelSubscription');
         const response = await fetch(endpoint, {
             method: 'POST',
             headers: await getAuthHeaders(),
@@ -226,7 +198,7 @@ export const createBillingPortalSession = async (
     error?: string;
 }> => {
     try {
-        const endpoint = getFunctionsUrl('createPortalSession');
+        const endpoint = getApiUrl('createPortalSession');
         const response = await fetch(endpoint, {
             method: 'POST',
             headers: await getAuthHeaders(),
