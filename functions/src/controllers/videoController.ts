@@ -4,6 +4,7 @@ import { jobService } from '../services/jobs/JobService';
 import { cloudTaskService } from '../services/queue/CloudTaskService';
 import { videoDataService } from '../services/VideoDataService';
 import { Logger } from '../utils/observability';
+import { gcsService } from '../services/storage/gcsService';
 import { modalService } from '../services/queue/ModalService';
 
 // Client-facing: Submit render job
@@ -88,7 +89,7 @@ export const processVideoRenderJob = async (req: Request, res: Response) => {
 // Webhook: Handle completion from Modal
 export const handleVideoCompletion = async (req: Request, res: Response) => {
     try {
-        const { jobId, status, videoUrl, duration, error, secret } = req.body;
+        const { jobId, status, duration, error, secret } = req.body;
 
         // Validate Secret
         if (secret !== (process.env.WEBHOOK_SECRET || 'dev-secret')) {
@@ -107,6 +108,10 @@ export const handleVideoCompletion = async (req: Request, res: Response) => {
             const { audioUrl, lyrics, scenes, title } = job.data;
             const thumbnailUrl = scenes.length > 0 ? scenes[0].imageUrl : null;
 
+            // Generate View URL (Signed GET)
+            const destination = `rendered_videos/${jobId}.mp4`;
+            const finalVideoUrl = await gcsService.getSignedUrl(destination);
+
             const videoMetadata = {
                 audioUrl,
                 lyrics,
@@ -118,8 +123,8 @@ export const handleVideoCompletion = async (req: Request, res: Response) => {
             };
 
             const savedVideo = await videoDataService.saveVideoMetadata(job.userId, videoMetadata);
-            await jobService.completeJob(jobId, { videoUrl, videoId: savedVideo.id, duration });
-            Logger.event('worker_success_render_async', { jobId, videoUrl });
+            await jobService.completeJob(jobId, { videoUrl: finalVideoUrl, videoId: savedVideo.id, duration });
+            Logger.event('worker_success_render_async', { jobId, videoUrl: finalVideoUrl });
         } else {
             await jobService.failJob(jobId, error || 'Unknown Modal Error');
             Logger.error('worker_failed_render_async', new Error(error), { jobId });

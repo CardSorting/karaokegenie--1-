@@ -13,7 +13,7 @@ from typing import List, Dict
 image = (
     modal.Image.debian_slim()
     .apt_install("ffmpeg", "wget", "curl")
-    .pip_install("requests")
+    .pip_install("requests", "fastapi", "uvicorn")
 )
 
 app = modal.App("dreambees-renderer", image=image)
@@ -237,7 +237,8 @@ def create_concat_file(scenes, url_map, total_duration, output_path):
              last = scenes[-1]
              path = url_map.get(last['imageUrl'])
              if path:
-                 f.write(f"file '{path.replace(\"'\", \"'\\\\''\")}'\n")
+                 safe_path = path.replace("'", "'\\''")
+                 f.write(f"file '{safe_path}'\n")
 
 def run_ffmpeg(concat_path, audio_path, srt_path, output_path, width, height):
     # Construct complex filter for subtitles + scaling
