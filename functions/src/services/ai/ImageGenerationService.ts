@@ -61,20 +61,60 @@ export class ImageGenerationService {
                     prompt,
                     width,
                     height,
-                    num_inference_steps: 9, // z-image-turbo optimal setting (8 forward passes)
-                    guidance_scale: 0.0, // CFG-free for turbo models
+                    num_inference_steps: 9,
+                    guidance_scale: 0.0,
                     negative_prompt: 'low quality, blurry, distorted, low resolution',
                 }
-            }) as string | string[];
+            });
 
-            // Output is usually a URL or array of URLs
-            const imageUrl = Array.isArray(output) ? output[0] : output;
+            // Debug: log the raw output type
+            console.log(`[ImageGenerationService] Raw output type: ${typeof output}`);
+            console.log(`[ImageGenerationService] Raw output constructor: ${output?.constructor?.name}`);
+
+            // Extract URL from the output
+            // Replicate SDK v1.0+ returns FileOutput objects (ReadableStream with .url() method)
+            let imageUrl: string | undefined;
+
+            if (typeof output === 'string') {
+                // Direct string URL
+                imageUrl = output;
+            } else if (output && typeof output === 'object') {
+                const outputObj = output as any;
+
+                // Check if it's a FileOutput (has url() method)
+                if (typeof outputObj.url === 'function') {
+                    imageUrl = await outputObj.url();
+                    console.log(`[ImageGenerationService] Got URL from FileOutput.url(): ${imageUrl}`);
+                }
+                // Check if it's an array of FileOutput objects
+                else if (Array.isArray(output) && output.length > 0) {
+                    const firstItem = output[0] as any;
+                    if (typeof firstItem === 'string') {
+                        imageUrl = firstItem;
+                    } else if (typeof firstItem?.url === 'function') {
+                        imageUrl = await firstItem.url();
+                        console.log(`[ImageGenerationService] Got URL from array FileOutput.url(): ${imageUrl}`);
+                    } else if (firstItem?.url && typeof firstItem.url === 'string') {
+                        imageUrl = firstItem.url;
+                    }
+                }
+                // Check for direct url property
+                else if (outputObj.url && typeof outputObj.url === 'string') {
+                    imageUrl = outputObj.url;
+                }
+                // Check for output property
+                else if (outputObj.output) {
+                    imageUrl = outputObj.output;
+                }
+            }
 
             if (!imageUrl || typeof imageUrl !== 'string') {
+                console.error('[ImageGenerationService] Could not extract URL from output');
+                console.error('[ImageGenerationService] Output keys:', output ? Object.keys(output as any) : 'null');
                 throw new Error('No image URL returned from Replicate');
             }
 
-            console.log(`[ImageGenerationService] Replicate returned: ${imageUrl}`);
+            console.log(`[ImageGenerationService] Replicate returned URL: ${imageUrl}`);
 
             // Download and upload to GCS for permanent storage
             const result = await this.downloadAndUpload(imageUrl, userId);

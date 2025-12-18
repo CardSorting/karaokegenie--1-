@@ -133,7 +133,8 @@ export class GeminiService {
                 config: {
                     systemInstruction: PROMPTS.STORYBOARD_SYSTEM,
                     responseMimeType: "application/json",
-                    responseSchema: STORYBOARD_SCHEMA
+                    responseSchema: STORYBOARD_SCHEMA,
+                    maxOutputTokens: 8192, // Increase to prevent truncation
                 }
             });
 
@@ -143,7 +144,22 @@ export class GeminiService {
             // Clean up potential markdown formatting
             text = text.replace(/```json/g, '').replace(/```/g, '').trim();
 
-            const scenes = JSON.parse(text);
+            // Try to parse JSON, with recovery for truncated responses
+            let scenes: any[];
+            try {
+                scenes = JSON.parse(text);
+            } catch (parseError: any) {
+                console.warn(`[GeminiService] JSON parse failed: ${parseError.message}`);
+
+                // Try to recover truncated JSON array
+                scenes = this.recoverTruncatedJson(text);
+
+                if (scenes.length === 0) {
+                    throw parseError; // Re-throw if recovery failed
+                }
+
+                console.log(`[GeminiService] Recovered ${scenes.length} scenes from truncated response`);
+            }
 
             if (!Array.isArray(scenes)) {
                 console.warn('[GeminiService] Parsed storyboard is not an array:', scenes);
@@ -153,6 +169,35 @@ export class GeminiService {
             console.log(`[GeminiService] Successfully parsed ${scenes.length} scenes`);
             return scenes;
         }, 'generateStoryboard');
+    }
+
+    /**
+     * Attempt to recover valid scenes from a truncated JSON array response.
+     */
+    private recoverTruncatedJson(text: string): any[] {
+        const scenes: any[] = [];
+
+        // Try to find complete objects within the truncated JSON
+        // Match pattern: {"time":..., "description":..., "prompt":...}
+        const objectPattern = /\{\s*"time"\s*:\s*(\d+(?:\.\d+)?)\s*,\s*"description"\s*:\s*"([^"]*)"\s*,\s*"prompt"\s*:\s*"((?:[^"\\]|\\.)*)"\s*\}/g;
+
+        let match;
+        while ((match = objectPattern.exec(text)) !== null) {
+            try {
+                scenes.push({
+                    time: parseFloat(match[1]),
+                    description: match[2],
+                    prompt: match[3].replace(/\\"/g, '"').replace(/\\n/g, '\n')
+                });
+            } catch (e) {
+                // Skip invalid matches
+            }
+        }
+
+        // Sort by time
+        scenes.sort((a, b) => a.time - b.time);
+
+        return scenes;
     }
 }
 
