@@ -2,9 +2,10 @@ import { extractBase64Data, fileToBase64 } from '../../utils/fileUtils';
 import { parseLrc } from '../../utils/lrcParser';
 import { logger } from '../../utils/observability';
 import { getApiUrl, getAuthHeaders } from '../../utils/api';
-import { Scene, LyricLine, ProcessingState } from '../../types';
+import { Scene, LyricLine, ProcessingState, AspectRatio } from '../../types';
 
 export interface VideoGenerationResult {
+    audioUrl?: string; // Durable URL from backend
     lrcContent: string;
     parsedLyrics: LyricLine[];
     scenes: Scene[];
@@ -14,10 +15,11 @@ export const videoService = {
     async generateAssets(
         file: File,
         style: string,
+        aspectRatio: AspectRatio = '9:16',
         onProgress?: (status: Partial<ProcessingState>) => void
     ): Promise<VideoGenerationResult> {
         const stopTimer = logger.startTimer('Video Asset Generation (Backend)');
-        logger.trackEvent('video_generation_started', { fileName: file.name, style });
+        logger.trackEvent('video_generation_started', { fileName: file.name, style, aspectRatio });
 
         try {
             // Optimistic progress update
@@ -35,7 +37,8 @@ export const videoService = {
                 body: JSON.stringify({
                     audioBase64: base64Data,
                     mimeType: file.type,
-                    style
+                    style,
+                    aspectRatio
                 })
             });
 
@@ -44,7 +47,7 @@ export const videoService = {
                 throw new Error(errorData.error || `Server error: ${response.statusText}`);
             }
 
-            const { lrcContent, scenes: rawScenes } = await response.json();
+            const { audioUrl, lrcContent, scenes: rawScenes } = await response.json();
 
             // Client-side post-processing
             const parsedLyrics = parseLrc(lrcContent || "");
@@ -58,8 +61,8 @@ export const videoService = {
                 time: s.time || (i * 15),
                 description: s.description || `Scene ${i + 1}`,
                 prompt: s.prompt || "Abstract",
-                imageUrl: null,
-                status: 'pending' as const
+                imageUrl: s.imageUrl || null,
+                status: s.imageUrl ? 'completed' : 'pending' as const
             }));
 
             onProgress?.({ lyrics: 'success', storyboard: 'success' });
@@ -67,7 +70,7 @@ export const videoService = {
             stopTimer();
             logger.trackEvent('video_generation_completed', { sceneCount: scenes.length });
 
-            return { lrcContent, parsedLyrics, scenes };
+            return { audioUrl, lrcContent, parsedLyrics, scenes };
 
         } catch (error: any) {
             stopTimer();

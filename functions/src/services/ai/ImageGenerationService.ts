@@ -2,6 +2,8 @@ import Replicate from 'replicate';
 import { gcsService } from '../storage/gcsService';
 
 const REPLICATE_MODEL = 'prunaai/z-image-turbo';
+const MAX_RETRIES = 3;
+const RETRY_DELAY_MS = 2000;
 
 export interface ImageGenerationRequest {
     prompt: string;
@@ -29,6 +31,13 @@ function getImageDimensions(aspectRatio: string): { width: number; height: numbe
 }
 
 /**
+ * Sleep utility
+ */
+function sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
  * Service for generating images via Replicate z-image-turbo API.
  * Handles image generation, downloading, and uploading to GCS.
  */
@@ -53,79 +62,109 @@ export class ImageGenerationService {
         console.log(`[ImageGenerationService] Prompt: ${prompt.substring(0, 100)}...`);
         console.log(`[ImageGenerationService] Dimensions: ${width}x${height}`);
 
-        try {
-            // Run the model - Replicate handles polling internally
-            // z-image-turbo optimal settings: 9 steps, guidance_scale 0.0
-            const output = await this.replicate.run(REPLICATE_MODEL, {
-                input: {
-                    prompt,
-                    width,
-                    height,
-                    num_inference_steps: 9,
-                    guidance_scale: 0.0,
-                    negative_prompt: 'low quality, blurry, distorted, low resolution',
-                }
-            });
+        let lastError: Error | null = null;
 
-            // Debug: log the raw output type
-            console.log(`[ImageGenerationService] Raw output type: ${typeof output}`);
-            console.log(`[ImageGenerationService] Raw output constructor: ${output?.constructor?.name}`);
-
-            // Extract URL from the output
-            // Replicate SDK v1.0+ returns FileOutput objects (ReadableStream with .url() method)
-            let imageUrl: string | undefined;
-
-            if (typeof output === 'string') {
-                // Direct string URL
-                imageUrl = output;
-            } else if (output && typeof output === 'object') {
-                const outputObj = output as any;
-
-                // Check if it's a FileOutput (has url() method)
-                if (typeof outputObj.url === 'function') {
-                    imageUrl = await outputObj.url();
-                    console.log(`[ImageGenerationService] Got URL from FileOutput.url(): ${imageUrl}`);
-                }
-                // Check if it's an array of FileOutput objects
-                else if (Array.isArray(output) && output.length > 0) {
-                    const firstItem = output[0] as any;
-                    if (typeof firstItem === 'string') {
-                        imageUrl = firstItem;
-                    } else if (typeof firstItem?.url === 'function') {
-                        imageUrl = await firstItem.url();
-                        console.log(`[ImageGenerationService] Got URL from array FileOutput.url(): ${imageUrl}`);
-                    } else if (firstItem?.url && typeof firstItem.url === 'string') {
-                        imageUrl = firstItem.url;
+        for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+            try {
+                // Run the model - Replicate handles polling internally
+                const output = await this.replicate.run(REPLICATE_MODEL, {
+                    input: {
+                        prompt,
+                        width,
+                        height,
+                        num_inference_steps: 9,
+                        guidance_scale: 0.0,
+                        negative_prompt: 'low quality, blurry, distorted, low resolution',
                     }
+                });
+
+                // Debug: log the raw output type
+                console.log(`[ImageGenerationService] Attempt ${attempt}: output type=${typeof output}, constructor=${output?.constructor?.name}`);
+
+                // Extract URL from the output
+                const imageUrl = await this.extractImageUrl(output);
+
+                if (!imageUrl) {
+                    throw new Error('No image URL in response');
                 }
-                // Check for direct url property
-                else if (outputObj.url && typeof outputObj.url === 'string') {
-                    imageUrl = outputObj.url;
-                }
-                // Check for output property
-                else if (outputObj.output) {
-                    imageUrl = outputObj.output;
+
+                console.log(`[ImageGenerationService] Got image URL: ${imageUrl}`);
+
+                // Download and upload to GCS for permanent storage
+                const result = await this.downloadAndUpload(imageUrl, userId);
+
+                console.log(`[ImageGenerationService] Generation complete: ${result.imageUrl}`);
+                return result;
+
+            } catch (error: any) {
+                lastError = error;
+                console.warn(`[ImageGenerationService] Attempt ${attempt} failed: ${error.message}`);
+
+                if (attempt < MAX_RETRIES) {
+                    console.log(`[ImageGenerationService] Retrying in ${RETRY_DELAY_MS}ms...`);
+                    await sleep(RETRY_DELAY_MS);
                 }
             }
-
-            if (!imageUrl || typeof imageUrl !== 'string') {
-                console.error('[ImageGenerationService] Could not extract URL from output');
-                console.error('[ImageGenerationService] Output keys:', output ? Object.keys(output as any) : 'null');
-                throw new Error('No image URL returned from Replicate');
-            }
-
-            console.log(`[ImageGenerationService] Replicate returned URL: ${imageUrl}`);
-
-            // Download and upload to GCS for permanent storage
-            const result = await this.downloadAndUpload(imageUrl, userId);
-
-            console.log(`[ImageGenerationService] Generation complete: ${result.imageUrl}`);
-            return result;
-
-        } catch (error: any) {
-            console.error('[ImageGenerationService] Generation failed:', error);
-            throw new Error(`Image generation failed: ${error.message}`);
         }
+
+        console.error('[ImageGenerationService] All attempts failed');
+        throw new Error(`Image generation failed after ${MAX_RETRIES} attempts: ${lastError?.message}`);
+    }
+
+    /**
+     * Extract the image URL from Replicate output.
+     * Handles various output formats: FileOutput, string, array, etc.
+     */
+    private async extractImageUrl(output: any): Promise<string | undefined> {
+        if (!output) {
+            console.error('[ImageGenerationService] Output is null/undefined');
+            return undefined;
+        }
+
+        // Direct string URL
+        if (typeof output === 'string') {
+            return output;
+        }
+
+        // FileOutput object with url() method (Replicate SDK v1.0+)
+        if (typeof output === 'object' && typeof output.url === 'function') {
+            const urlResult = await output.url();
+            console.log(`[ImageGenerationService] FileOutput.url() returned: ${typeof urlResult} = ${urlResult}`);
+            if (typeof urlResult === 'string' && urlResult.startsWith('http')) {
+                return urlResult;
+            }
+        }
+
+        // Array of outputs
+        if (Array.isArray(output) && output.length > 0) {
+            const firstItem = output[0];
+            if (typeof firstItem === 'string') {
+                return firstItem;
+            }
+            if (typeof firstItem?.url === 'function') {
+                const urlResult = await firstItem.url();
+                console.log(`[ImageGenerationService] Array[0].url() returned: ${urlResult}`);
+                if (typeof urlResult === 'string' && urlResult.startsWith('http')) {
+                    return urlResult;
+                }
+            }
+            if (typeof firstItem?.url === 'string') {
+                return firstItem.url;
+            }
+        }
+
+        // Object with url/output property
+        if (typeof output === 'object') {
+            if (typeof output.url === 'string') {
+                return output.url;
+            }
+            if (typeof output.output === 'string') {
+                return output.output;
+            }
+        }
+
+        console.error('[ImageGenerationService] Could not extract URL. Keys:', Object.keys(output || {}));
+        return undefined;
     }
 
     /**

@@ -31,14 +31,14 @@ export class GCSService {
     }
 
     /**
-     * Upload image data from a buffer directly to GCS.
+     * Upload data from a buffer directly to GCS.
      * Returns a public URL for the uploaded file.
      */
-    async uploadFromBuffer(buffer: Buffer, destination: string, contentType: string = 'image/png'): Promise<string> {
+    async uploadFromBuffer(buffer: Buffer, destination: string, contentType: string): Promise<string> {
         const bucket = this.storage.bucket(this.bucketName);
         const file = bucket.file(destination);
 
-        console.log(`[GCSService] Uploading buffer to ${this.bucketName}/${destination}...`);
+        console.log(`[GCSService] Uploading ${contentType} buffer to ${this.bucketName}/${destination}...`);
 
         await file.save(buffer, {
             metadata: {
@@ -52,6 +52,14 @@ export class GCSService {
 
         // Return the public URL
         return `https://storage.googleapis.com/${this.bucketName}/${destination}`;
+    }
+
+    async uploadAudioBuffer(buffer: Buffer, userId: string, mimeType: string): Promise<string> {
+        const timestamp = Date.now();
+        const extension = mimeType.split('/')[1] || 'mp3';
+        const fileName = `${timestamp}_uploaded.${extension}`;
+        const destination = `users/${userId}/audio/${fileName}`;
+        return this.uploadFromBuffer(buffer, destination, mimeType);
     }
 }
 

@@ -2,7 +2,6 @@ import { useState, useRef, useEffect } from 'react';
 import { LyricLine, RecorderState, Scene, AppStep, ProcessingState, AspectRatio } from '../types';
 import { parseLrc } from '../utils/lrcParser';
 import { fileToBase64, extractBase64Data } from '../utils/fileUtils';
-import { generateImage } from '../services/ai/imageGenerationService';
 import { useVideoGeneration } from './useVideoGeneration';
 import { useAudioPlayer } from './useAudioPlayer';
 import { useSubscription } from './useSubscription';
@@ -55,13 +54,16 @@ export const useCreationStudio = () => {
         setCurrentStep('processing');
 
         try {
-            const result = await generate(file, selectedStyle); // Use the hook
+            const result = await generate(file, selectedStyle, aspectRatio); // Use the hook
 
             if (!result) {
                 // Hook handles error state
                 return;
             }
 
+            if (result.audioUrl) {
+                setAudioSrc(result.audioUrl);
+            }
             setLrcContent(result.lrcContent);
             setParsedLyrics(result.parsedLyrics);
             setScenes(result.scenes);

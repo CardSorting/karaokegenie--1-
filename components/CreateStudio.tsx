@@ -5,7 +5,6 @@ import {
 import VisualizerCanvas, { VisualizerHandle } from './VisualizerCanvas';
 import PublishModal from './VideoExportModal';
 import { useCreationStudio } from '../hooks/useCreationStudio';
-import { useImageQueue } from '../hooks/useImageQueue';
 import { formatTime } from '../utils/lrcParser';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -37,13 +36,6 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, onPublishSuccess, o
         audioRef, analyser, isPlaying, currentTime, duration, seek, togglePlay
     } = useCreationStudio();
 
-    // Image Generation Queue (Extracted to hook)
-    useImageQueue({
-        scenes,
-        setScenes,
-        aspectRatio,
-        maxConcurrent: 3
-    });
 
     const canvasW = aspectRatio === '16:9' ? 1920 : 1080;
     const canvasH = aspectRatio === '16:9' ? 1080 : 1920;

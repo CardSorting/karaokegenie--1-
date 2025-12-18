@@ -73,15 +73,8 @@ export const useVideoPublish = ({ currentUser, onSuccess }: UseVideoPublishProps
             setProgress(95);
             setPublishState('uploading');
 
-            // Step 3: Upload thumbnail (first scene image)
-            let thumbnailUrl = null;
-            if (scenes.length > 0 && scenes[0].imageUrl) {
-                if (scenes[0].imageUrl.startsWith('data:')) {
-                    thumbnailUrl = await uploadImageFromUrl(scenes[0].imageUrl, currentUser.id);
-                } else {
-                    thumbnailUrl = scenes[0].imageUrl;
-                }
-            }
+            // Step 3: Set thumbnail (first scene image)
+            const thumbnailUrl = (scenes.length > 0 && scenes[0].imageUrl) ? scenes[0].imageUrl : null;
             setProgress(98);
 
             // Step 4: Add video to feed
