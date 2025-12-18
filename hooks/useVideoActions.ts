@@ -5,7 +5,7 @@ import {
     bookmarkVideo,
     removeBookmark,
     incrementViewCount
-} from '../services/dataService';
+} from '../services/data/dataService';
 import { KaraokeVideo } from '../types';
 
 export const useVideoActions = (video: KaraokeVideo, isActive: boolean) => {

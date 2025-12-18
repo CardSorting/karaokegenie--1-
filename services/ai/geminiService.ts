@@ -1,12 +1,8 @@
-import { GoogleGenAI } from "@google/genai";
-import { PROMPTS, STYLES_CONFIG, STORYBOARD_SCHEMA } from "../config/prompts";
+// import { GoogleGenAI } from "@google/genai"; // Removed legacy client
+import { PROMPTS, STYLES_CONFIG, STORYBOARD_SCHEMA } from "../../config/prompts";
 import { generateImageWithModal } from "./modalService";
 
-const getClient = () => {
-  const apiKey = process.env.API_KEY || (import.meta as any).env.VITE_FIREBASE_API_KEY; // Fallback or adjustment if needed
-  if (!apiKey) throw new Error("API Key not found");
-  return new GoogleGenAI({ apiKey });
-};
+// getClient removed as it is no longer used
 
 export const generateBackgroundImage = async (prompt: string, aspectRatio: string): Promise<string> => {
   try {

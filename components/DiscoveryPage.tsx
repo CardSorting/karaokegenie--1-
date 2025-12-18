@@ -1,7 +1,7 @@
 import React from 'react';
 import { Play } from 'lucide-react';
 import { KaraokeVideo } from '../types';
-import { GENRES, getVideos } from '../services/dataService';
+import { GENRES, getVideos } from '../services/data/dataService';
 
 interface DiscoveryPageProps {
     onVideoClick: (video: KaraokeVideo) => void;

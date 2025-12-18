@@ -1,4 +1,4 @@
-import { db } from '../firebaseConfig';
+import { db } from '../../firebaseConfig';
 import {
     collection,
     getDocs,
@@ -15,7 +15,7 @@ import {
     deleteDoc,
     startAfter
 } from 'firebase/firestore';
-import { User, KaraokeVideo } from '../types';
+import { User, KaraokeVideo } from '../../types';
 
 export const GENRES = ['All', 'Pop', 'Rock', 'R&B', 'Jazz', 'Electronic'];
 

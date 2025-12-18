@@ -1,8 +1,8 @@
-import { extractBase64Data, fileToBase64 } from '../utils/fileUtils';
-import { parseLrc } from '../utils/lrcParser';
-import { logger } from '../utils/observability';
-import { getApiUrl, getAuthHeaders } from '../utils/api';
-import { Scene, LyricLine, ProcessingState } from '../types';
+import { extractBase64Data, fileToBase64 } from '../../utils/fileUtils';
+import { parseLrc } from '../../utils/lrcParser';
+import { logger } from '../../utils/observability';
+import { getApiUrl, getAuthHeaders } from '../../utils/api';
+import { Scene, LyricLine, ProcessingState } from '../../types';
 
 export interface VideoGenerationResult {
     lrcContent: string;

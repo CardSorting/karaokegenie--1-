@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Camera, Save, Loader2 } from 'lucide-react';
 import { User } from '../types';
-import { updateUserProfile, isUsernameAvailable } from '../services/dataService';
+import { updateUserProfile, isUsernameAvailable } from '../services/data/dataService';
 
 interface EditProfileModalProps {
     isOpen: boolean;

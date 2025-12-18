@@ -1,5 +1,5 @@
 import { ref, uploadBytes, getDownloadURL, uploadString } from 'firebase/storage';
-import { storage } from '../firebaseConfig';
+import { storage } from '../../firebaseConfig';
 
 export const uploadAudio = async (file: File, userId: string): Promise<string> => {
     try {

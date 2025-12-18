@@ -3,7 +3,7 @@ import {
     Crown, Check, X, Loader2, Calendar, CreditCard, AlertCircle,
     Sparkles, Shield, ChevronRight, ExternalLink
 } from 'lucide-react';
-import { createBillingPortalSession, cancelSubscription } from '../services/paymentService';
+import { createBillingPortalSession, cancelSubscription } from '../services/payment/paymentService';
 import { SubscriptionTier } from '../types';
 import GlassCard from './ui/GlassCard';
 import { useSubscription } from '../hooks/useSubscription';

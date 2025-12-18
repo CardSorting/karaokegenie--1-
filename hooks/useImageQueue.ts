@@ -1,6 +1,6 @@
 import React, { useEffect, useCallback } from 'react';
 import { Scene, AspectRatio } from '../types';
-import { generateBackgroundImage } from '../services/geminiService';
+import { generateBackgroundImage } from '../services/ai/geminiService';
 import { logger } from '../utils/observability';
 
 interface ImageQueueProps {

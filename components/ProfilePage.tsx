@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Eye, User as UserIcon, Grid3X3, Image as ImageIcon, Bookmark, Crown } from 'lucide-react';
 import { KaraokeVideo } from '../types';
-import { formatViewCount } from '../services/dataService';
+import { formatViewCount } from '../services/data/dataService';
 import { useAuth } from '../contexts/AuthContext';
 import { getGradient } from '../utils/styleUtils';
 import { useProfileData } from '../hooks/useProfileData';

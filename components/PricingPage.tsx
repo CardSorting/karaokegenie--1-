@@ -3,7 +3,7 @@ import {
     Crown, Check, Sparkles, Zap, ArrowLeft, Loader2, Shield, ChevronDown,
     Star, Infinity, Video, Rocket, Palette, Layers, TrendingUp, X
 } from 'lucide-react';
-import { createCheckoutSession } from '../services/paymentService';
+import { createCheckoutSession } from '../services/payment/paymentService';
 import { PRICING_TIERS } from '../config/pricing';
 import { PricingTier } from '../types';
 import GlassCard from './ui/GlassCard';

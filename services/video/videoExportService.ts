@@ -1,5 +1,5 @@
-import { KaraokeVideo } from '../types';
-import { getApiUrl, getAuthHeaders } from '../utils/api';
+import { KaraokeVideo } from '../../types';
+import { getApiUrl, getAuthHeaders } from '../../utils/api';
 
 export type ProgressCallback = (percent: number) => void;
 

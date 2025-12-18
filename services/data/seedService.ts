@@ -1,6 +1,6 @@
-import { db } from '../firebaseConfig';
+import { db } from '../../firebaseConfig';
 import { collection, doc, setDoc, writeBatch } from 'firebase/firestore';
-import { User, KaraokeVideo, LyricLine, Scene } from '../types';
+import { User, KaraokeVideo, LyricLine, Scene } from '../../types';
 
 // Sample users
 const users: User[] = [

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { LyricLine, RecorderState, Scene, AppStep, ProcessingState, AspectRatio } from '../types';
 import { parseLrc } from '../utils/lrcParser';
 import { fileToBase64, extractBase64Data } from '../utils/fileUtils';
-import { generateBackgroundImage } from '../services/geminiService';
+import { generateBackgroundImage } from '../services/ai/geminiService';
 import { useVideoGeneration } from './useVideoGeneration';
 import { useAudioPlayer } from './useAudioPlayer';
 import { useSubscription } from './useSubscription';

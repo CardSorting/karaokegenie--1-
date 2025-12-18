@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { KaraokeVideo } from '../types';
-import { getVideos } from '../services/dataService';
+import { getVideos } from '../services/data/dataService';
 
 interface UseVideoFeedReturn {
     videos: KaraokeVideo[];

@@ -13,7 +13,7 @@ import CreateStudio from './components/CreateStudio'; // Import new component
 
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { useVideoFeed } from './hooks/useVideoFeed';
-import { getVideos, getUserVideos } from './services/dataService';
+import { getVideos, getUserVideos } from './services/data/dataService';
 import { AppView, KaraokeVideo } from './types';
 
 const AppContent: React.FC = () => {

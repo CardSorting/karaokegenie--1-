@@ -1,7 +1,7 @@
 import React from 'react';
 import { Eye, User as UserIcon, Bookmark, Share2, PlusSquare } from 'lucide-react';
 import { KaraokeVideo } from '../types';
-import { formatViewCount } from '../services/dataService';
+import { formatViewCount } from '../services/data/dataService';
 import { useVideoActions } from '../hooks/useVideoActions';
 import { useVideoPlayback } from '../hooks/useVideoPlayback';
 

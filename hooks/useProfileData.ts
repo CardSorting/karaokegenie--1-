@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { User, KaraokeVideo } from '../types';
-import { getUserVideos, getBookmarkedVideos } from '../services/dataService';
+import { getUserVideos, getBookmarkedVideos } from '../services/data/dataService';
 import { useAuth } from '../contexts/AuthContext';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebaseConfig';

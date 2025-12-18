@@ -1,4 +1,4 @@
-import { getApiUrl, getAuthHeaders } from '../utils/api';
+import { getApiUrl, getAuthHeaders } from '../../utils/api';
 
 /**
  * Generates an image by calling the Cloud Run backend, which proxies the Modal ComfyUI API.

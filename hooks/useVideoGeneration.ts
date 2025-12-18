@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { videoService, VideoGenerationResult } from '../services/videoService';
+import { videoService, VideoGenerationResult } from '../services/video/videoService';
 import { ProcessingState } from '../types';
 
 interface UseVideoGenerationReturn {

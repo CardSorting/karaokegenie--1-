@@ -1,5 +1,5 @@
 import { loadStripe, Stripe } from '@stripe/stripe-js';
-import { auth } from '../firebaseConfig';
+import { auth } from '../../firebaseConfig';
 
 // Define the environment variable type for safety
 declare global {
@@ -27,7 +27,7 @@ export const getStripe = (): Promise<Stripe | null> => {
     return stripePromise;
 };
 
-import { getApiUrl, getAuthHeaders } from '../utils/api';
+import { getApiUrl, getAuthHeaders } from '../../utils/api';
 
 export interface CheckoutSessionResult {
     success: boolean;

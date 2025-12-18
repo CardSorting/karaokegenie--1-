@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { KaraokeVideo, User, LyricLine, Scene } from '../types';
-import { renderKaraokeVideoServerSide } from '../services/videoExportService';
-import { uploadImageFromUrl } from '../services/storageService';
-import { addVideo } from '../services/dataService';
+import { renderKaraokeVideoServerSide } from '../services/video/videoExportService';
+import { uploadImageFromUrl } from '../services/storage/storageService';
+import { addVideo } from '../services/data/dataService';
 
 export type PublishState = 'idle' | 'rendering' | 'uploading' | 'publishing' | 'done' | 'error';
 

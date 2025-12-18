@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getSubscriptionStatus } from '../services/paymentService';
+import { getSubscriptionStatus } from '../services/payment/paymentService';
 import { Subscription } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 

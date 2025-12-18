@@ -110,7 +110,7 @@ const Feed: React.FC<FeedProps> = ({
 
                 <button
                     onClick={async () => {
-                        const { seedDatabase } = await import('../services/seedService');
+                        const { seedDatabase } = await import('../services/data/seedService');
                         const success = await seedDatabase();
                         if (success) window.location.reload();
                     }}
