@@ -1,8 +1,6 @@
 import { Request, Response } from 'express';
 import * as admin from 'firebase-admin';
-
-
-const db = admin.firestore();
+import { db } from '../firebase';
 const VIDEOS_COLLECTION = 'videos';
 const USERS_COLLECTION = 'users';
 
@@ -133,5 +131,48 @@ export const updateProfile = async (req: Request, res: Response) => {
     } catch (error: any) {
         console.error('Error updating profile:', error);
         return res.status(500).json({ error: error.message || 'Failed to update profile' });
+    }
+};
+
+export const incrementViewCount = async (req: Request, res: Response) => {
+    try {
+        const { videoId } = req.body;
+
+        if (!videoId) {
+            return res.status(400).json({ error: 'Missing videoId' });
+        }
+
+        const videoRef = db.doc(`${VIDEOS_COLLECTION}/${videoId}`);
+
+        await videoRef.update({
+            viewCount: admin.firestore.FieldValue.increment(1)
+        });
+
+        return res.status(200).json({ success: true });
+    } catch (error: any) {
+        console.error('Error incrementing view count:', error);
+        return res.status(500).json({ error: error.message || 'Failed to increment view count' });
+    }
+};
+
+export const checkUsername = async (req: Request, res: Response) => {
+    try {
+        const { username } = req.body;
+        // Optional: Allow excluding a user ID (e.g. for self-check during edit, though usually client knows this)
+        // For simple availability check, we might just check if it exists.
+        // If the user sends their own ID, we can exclude it.
+        const authenticatedUser = (req as any).user;
+        const currentUserId = authenticatedUser?.uid;
+
+        if (!username) {
+            return res.status(400).json({ error: 'Missing username' });
+        }
+
+        const available = await isUsernameAvailable(username, currentUserId);
+        return res.status(200).json({ available });
+    } catch (error: any) {
+        console.error('Error checking username:', error);
+        // Don't fail hard, just say unavailable or error
+        return res.status(500).json({ error: error.message || 'Failed to check username' });
     }
 };

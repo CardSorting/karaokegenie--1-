@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { KaraokeVideo } from '../types';
-import { getVideos } from '../services/data/dataService';
+import { getFeed } from '../services/data/feedService';
 
 interface UseVideoFeedReturn {
     videos: KaraokeVideo[];
@@ -13,7 +13,7 @@ interface UseVideoFeedReturn {
 
 export const useVideoFeed = (genre: string = 'All'): UseVideoFeedReturn => {
     const [videos, setVideos] = useState<KaraokeVideo[]>([]);
-    const [lastDoc, setLastDoc] = useState<any>(null);
+    const [nextPageToken, setNextPageToken] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [hasMore, setHasMore] = useState(true);
@@ -23,7 +23,7 @@ export const useVideoFeed = (genre: string = 'All'): UseVideoFeedReturn => {
 
         setLoading(true);
         try {
-            const { videos: newVideos, lastVisible } = await getVideos(genre, lastDoc);
+            const { videos: newVideos, nextPageToken: newToken } = await getFeed(genre, nextPageToken || undefined);
 
             if (newVideos.length === 0) {
                 setHasMore(false);
@@ -34,7 +34,7 @@ export const useVideoFeed = (genre: string = 'All'): UseVideoFeedReturn => {
                     const uniqueNew = newVideos.filter(v => !existingIds.has(v.id));
                     return [...prev, ...uniqueNew];
                 });
-                setLastDoc(lastVisible);
+                setNextPageToken(newToken);
             }
         } catch (err) {
             setError('Failed to load videos');
@@ -42,19 +42,19 @@ export const useVideoFeed = (genre: string = 'All'): UseVideoFeedReturn => {
         } finally {
             setLoading(false);
         }
-    }, [genre, lastDoc, loading, hasMore]);
+    }, [genre, nextPageToken, loading, hasMore]);
 
     const refresh = useCallback(async () => {
         setLoading(true);
         setHasMore(true);
-        setLastDoc(null);
+        setNextPageToken(null);
         setVideos([]); // Optional: clear immediately or wait
 
         try {
             // Pass null as lastDoc to start from beginning
-            const { videos: newVideos, lastVisible } = await getVideos(genre, null);
+            const { videos: newVideos, nextPageToken: newToken } = await getFeed(genre, undefined);
             setVideos(newVideos);
-            setLastDoc(lastVisible);
+            setNextPageToken(newToken);
             if (newVideos.length === 0) setHasMore(false);
         } catch (err) {
             setError('Failed to refresh feed');

@@ -4,15 +4,18 @@ import Stripe from 'stripe';
 import cors from 'cors';
 import { renderVideo } from './controllers/videoController';
 import { generateVideoAssets } from './controllers/assetController';
-import { createVideo, updateProfile } from './controllers/dataController';
+import { createVideo, updateProfile, incrementViewCount, checkUsername } from './controllers/dataController';
+import { getFeed } from './controllers/feedController';
 
 // Initialize App
 const app = express();
 
-// Initialize Firebase Admin
-if (!admin.apps.length) {
-    admin.initializeApp();
-}
+// Initialize Firebase Admin (handled by controllers importing firebase.ts)
+// But to be safe and explicit, let's ensure it's initialized before usage if we use it here.
+// Actually, importing './controllers/dataController' triggers 'firebase.ts' execution which initializes app.
+// So we can remove this block or keep it with a check (which is what it has).
+// However, since we want to enforce the order, we should maybe import firebase.ts at the very top.
+import './firebase';
 
 // Middleware
 const corsMiddleware = cors({
@@ -707,7 +710,12 @@ app.post('/renderVideo', authenticate, renderVideo);
 // --- Secure Data Operations ---
 app.post('/createVideo', authenticate, createVideo);
 app.post('/updateProfile', authenticate, updateProfile);
+app.post('/incrementViewCount', authenticate, incrementViewCount);
+app.post('/checkUsername', authenticate, checkUsername);
 
+
+// --- Feed ---
+app.get('/feed', authenticate, getFeed);
 
 // Update /generateImage to save to storage if we were to improve that too (user asked for media rendering improvement)
 // I will keep the current proxy implementation for now unless specifically asked to change it, 

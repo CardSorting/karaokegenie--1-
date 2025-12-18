@@ -4,9 +4,6 @@ import {
     getDocs,
     getDoc,
     doc,
-    addDoc,
-    updateDoc,
-    increment,
     query,
     where,
     orderBy,
@@ -23,8 +20,6 @@ export const GENRES = ['All', 'Pop', 'Rock', 'R&B', 'Jazz', 'Electronic'];
 const VIDEOS_COLLECTION = 'videos';
 const USERS_COLLECTION = 'users';
 
-// Temporary fallback user removed in favor of AuthContext
-// export const currentUser = ...
 
 // Get videos for feed with pagination
 export const getVideos = async (
@@ -104,44 +99,19 @@ export const getUser = async (userId: string): Promise<User | undefined> => {
 // Increment view count
 export const incrementViewCount = async (videoId: string): Promise<void> => {
     try {
-        const videoRef = doc(db, VIDEOS_COLLECTION, videoId);
-        await updateDoc(videoRef, {
-            viewCount: increment(1)
+        const apiUrl = getApiUrl('incrementViewCount');
+        const headers = await getAuthHeaders();
+
+        await fetch(apiUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ videoId })
         });
     } catch (error) {
         console.error("Error incrementing view count: ", error);
     }
 };
 
-// Check daily upload limit for Free users
-export const checkDailyUploadLimit = async (userId: string): Promise<boolean> => {
-    const user = await getUser(userId);
-    const isPro = user?.subscriptionTier === 'pro' || user?.subscriptionTier === 'premium';
-
-    // Pro/Premium users have no limit
-    if (isPro) return true;
-
-    // Calculate start of current day
-    const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-
-    // Query videos created by this user today
-    const videosRef = collection(db, VIDEOS_COLLECTION);
-    const q = query(
-        videosRef,
-        where('userId', '==', userId),
-        where('createdAt', '>=', startOfDay)
-    );
-
-    const snapshot = await getDocs(q);
-
-    // Limit: 3 songs per day
-    if (snapshot.size >= 3) {
-        return false;
-    }
-
-    return true;
-};
 
 // Add a new video
 export const addVideo = async (video: Omit<KaraokeVideo, 'id' | 'viewCount' | 'createdAt'>): Promise<KaraokeVideo> => {
@@ -236,31 +206,31 @@ export const getBookmarkedVideos = async (userId: string): Promise<KaraokeVideo[
         return [];
     }
 };
-export const RESERVED_USERNAMES = [
-    'admin', 'administrator', 'system', 'root', 'support', 'help', 'api',
-    'dreambees', 'dreambeesai', 'official', 'mod', 'moderator', 'staff'
-];
+
 
 // Check if username is available
 export const isUsernameAvailable = async (username: string, excludeUserId?: string): Promise<boolean> => {
-    const cleanUsername = username.trim().toLowerCase();
+    try {
+        const apiUrl = getApiUrl('checkUsername');
+        // Note: Check username might not strictly need auth for availability in some apps (e.g. signup),
+        // but here we are using it during profile edit where user is logged in.
+        // If we need it for signup, we'd make a public endpoint.
+        const headers = await getAuthHeaders();
 
-    // Check reserved list first
-    if (RESERVED_USERNAMES.includes(cleanUsername)) return false;
+        const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ username })
+        });
 
-    // Check Firestore
-    const usersRef = collection(db, USERS_COLLECTION);
-    const q = query(usersRef, where('username', '==', cleanUsername));
-    const snapshot = await getDocs(q);
+        if (!response.ok) return false;
 
-    if (snapshot.empty) return true;
-
-    // If we have a match, check if it's the current user (allowed)
-    if (excludeUserId) {
-        return snapshot.docs.every(doc => doc.id === excludeUserId);
+        const { available } = await response.json();
+        return available;
+    } catch (error) {
+        console.error("Error checking username:", error);
+        return false;
     }
-
-    return false;
 };
 
 // Update user profile

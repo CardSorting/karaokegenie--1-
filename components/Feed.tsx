@@ -109,14 +109,10 @@ const Feed: React.FC<FeedProps> = ({
                 </div>
 
                 <button
-                    onClick={async () => {
-                        const { seedDatabase } = await import('../services/data/seedService');
-                        const success = await seedDatabase();
-                        if (success) window.location.reload();
-                    }}
+                    onClick={onBack}
                     className="btn-premium px-10 py-5 text-white rounded-[1.5rem] text-xs font-black tracking-[0.2em] shadow-2xl shadow-indigo-500/20 uppercase"
                 >
-                    Initialize Feed
+                    Refresh Feed
                 </button>
             </div>
         );
