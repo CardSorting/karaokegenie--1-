@@ -17,9 +17,12 @@ export interface Scene {
   status: 'pending' | 'generating' | 'completed' | 'error';
 }
 
+export type GenerationPhase = 'uploading' | 'generating' | 'processing_images' | 'finalizing';
+
 export interface ProcessingState {
-  lyrics: ProcessStatus;
-  storyboard: ProcessStatus;
+  status: ProcessStatus;
+  phase: GenerationPhase;
+  message: string;
 }
 
 export enum RecorderState {

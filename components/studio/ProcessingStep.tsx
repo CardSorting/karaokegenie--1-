@@ -1,14 +1,22 @@
 import React from 'react';
-import { Loader2, CheckCircle2, XCircle, AlertCircle } from 'lucide-react';
-import { ProcessingState } from '../../types';
+import { Loader2, CheckCircle2, XCircle, AlertCircle, Upload, Sparkles, Image, Package } from 'lucide-react';
+import { ProcessingState, GenerationPhase } from '../../types';
 
 interface ProcessingStepProps {
     status: ProcessingState;
     errorMsg?: string | null;
 }
 
+const PHASE_CONFIG: Record<GenerationPhase, { label: string; icon: React.ReactNode; progress: number }> = {
+    uploading: { label: 'Uploading Audio', icon: <Upload className="w-4 h-4" />, progress: 15 },
+    generating: { label: 'AI Generating', icon: <Sparkles className="w-4 h-4" />, progress: 45 },
+    processing_images: { label: 'Processing Scenes', icon: <Image className="w-4 h-4" />, progress: 75 },
+    finalizing: { label: 'Finalizing', icon: <Package className="w-4 h-4" />, progress: 95 },
+};
+
 export const ProcessingStep: React.FC<ProcessingStepProps> = ({ status, errorMsg }) => {
-    const hasError = status.lyrics === 'error' || status.storyboard === 'error';
+    const hasError = status.status === 'error';
+    const isComplete = status.status === 'success';
     const [thoughtIdx, setThoughtIdx] = React.useState(0);
 
     const THOUGHTS = [
@@ -29,20 +37,8 @@ export const ProcessingStep: React.FC<ProcessingStepProps> = ({ status, errorMsg
         return () => clearInterval(interval);
     }, []);
 
-    const getLoadingMessage = () => {
-        if (status.lyrics === 'loading' && status.storyboard === 'loading') return "Orchestrating AI Pipeline...";
-        if (status.lyrics === 'success' && status.storyboard === 'loading') return "Lyrics processed. Visualizing scenes...";
-        if (status.lyrics === 'loading' && status.storyboard === 'success') return "Visuals ready. Aligning transcription...";
-        if (status.lyrics === 'success' && status.storyboard === 'success') return "Synthesizing final composition...";
-        return "Initializing generation...";
-    };
-
-    const getProgress = () => {
-        let p = 0;
-        if (status.lyrics === 'success') p += 40;
-        if (status.storyboard === 'success') p += 60;
-        return p;
-    };
+    const phaseConfig = PHASE_CONFIG[status.phase];
+    const currentProgress = isComplete ? 100 : (hasError ? phaseConfig.progress : phaseConfig.progress);
 
     return (
         <div className="flex flex-col items-center justify-center flex-1 p-6 min-h-[500px] animate-in fade-in zoom-in-95 duration-500">
@@ -50,9 +46,13 @@ export const ProcessingStep: React.FC<ProcessingStepProps> = ({ status, errorMsg
                 <div className="relative mb-12">
                     <div className="absolute inset-0 bg-indigo-500/20 blur-3xl rounded-full animate-pulse" />
                     <div className="relative">
-                        <Loader2 className="w-24 h-24 text-indigo-500 animate-[spin_3s_linear_infinite]" />
+                        {isComplete ? (
+                            <CheckCircle2 className="w-24 h-24 text-emerald-500" />
+                        ) : (
+                            <Loader2 className="w-24 h-24 text-indigo-500 animate-[spin_3s_linear_infinite]" />
+                        )}
                         <div className="absolute inset-0 flex items-center justify-center">
-                            <span className="text-xs font-black text-white">{getProgress()}%</span>
+                            <span className="text-xs font-black text-white">{currentProgress}%</span>
                         </div>
                     </div>
                 </div>
@@ -62,11 +62,11 @@ export const ProcessingStep: React.FC<ProcessingStepProps> = ({ status, errorMsg
 
             <div className="text-center space-y-2 mb-10">
                 <h2 className="text-3xl font-black text-white tracking-tight">
-                    {hasError ? 'Pipeline Interrupted' : 'AI Engine Active'}
+                    {hasError ? 'Generation Failed' : isComplete ? 'Ready!' : 'AI Engine Active'}
                 </h2>
                 <div className="h-6 overflow-hidden">
                     <p className={`text-sm font-medium transition-all duration-500 ${hasError ? 'text-red-400' : 'text-indigo-400'}`}>
-                        {hasError ? 'Error during asset synthesis' : THOUGHTS[thoughtIdx]}
+                        {hasError ? status.message : isComplete ? 'Your content is ready' : THOUGHTS[thoughtIdx]}
                     </p>
                 </div>
             </div>
@@ -74,20 +74,51 @@ export const ProcessingStep: React.FC<ProcessingStepProps> = ({ status, errorMsg
             <div className="w-full max-w-md space-y-6">
                 <div className="relative py-2">
                     <p className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em] mb-3 flex justify-between">
-                        <span>System Status</span>
-                        <span>{getProgress()}% Complete</span>
+                        <span>{status.message || phaseConfig.label}</span>
+                        <span>{currentProgress}% Complete</span>
                     </p>
-                    <div className="w-full bg-slate-900 rounded-full h-1 overflow-hidden">
+                    <div className="w-full bg-slate-900 rounded-full h-1.5 overflow-hidden">
                         <div
-                            className="h-full bg-gradient-to-r from-indigo-600 to-purple-500 transition-all duration-1000 ease-out"
-                            style={{ width: `${getProgress()}%` }}
+                            className={`h-full transition-all duration-1000 ease-out ${hasError ? 'bg-red-500' : 'bg-gradient-to-r from-indigo-600 to-purple-500'
+                                }`}
+                            style={{ width: `${currentProgress}%` }}
                         />
                     </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                    <StatusRow label="Vocal Analysis" status={status.lyrics} />
-                    <StatusRow label="Visual Mapping" status={status.storyboard} />
+                {/* Phase indicators */}
+                <div className="grid grid-cols-4 gap-2">
+                    {(Object.entries(PHASE_CONFIG) as [GenerationPhase, typeof PHASE_CONFIG[GenerationPhase]][]).map(([phase, config]) => {
+                        const isPast = PHASE_CONFIG[status.phase].progress > config.progress;
+                        const isCurrent = status.phase === phase;
+                        const isError = hasError && isCurrent;
+
+                        return (
+                            <div
+                                key={phase}
+                                className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-all duration-300 ${isError ? 'bg-red-500/10 border border-red-500/20' :
+                                        isCurrent ? 'bg-indigo-500/10 border border-indigo-500/20' :
+                                            isPast ? 'bg-emerald-500/5 border border-emerald-500/10' :
+                                                'bg-slate-900 border border-white/5'
+                                    }`}
+                            >
+                                <div className={`${isError ? 'text-red-400' :
+                                        isCurrent ? 'text-indigo-400' :
+                                            isPast ? 'text-emerald-400' :
+                                                'text-slate-600'
+                                    }`}>
+                                    {isPast && !isCurrent ? <CheckCircle2 className="w-4 h-4" /> : config.icon}
+                                </div>
+                                <span className={`text-[9px] font-bold uppercase tracking-wider text-center leading-tight ${isError ? 'text-red-400' :
+                                        isCurrent ? 'text-indigo-400' :
+                                            isPast ? 'text-emerald-400' :
+                                                'text-slate-600'
+                                    }`}>
+                                    {config.label.split(' ')[0]}
+                                </span>
+                            </div>
+                        );
+                    })}
                 </div>
             </div>
 
@@ -106,25 +137,3 @@ export const ProcessingStep: React.FC<ProcessingStepProps> = ({ status, errorMsg
     );
 };
 
-const StatusRow: React.FC<{ label: string; status: string }> = ({ label, status }) => {
-    const getIcon = () => {
-        switch (status) {
-            case 'loading':
-                return <Loader2 className="animate-spin w-4 h-4 text-indigo-400" />;
-            case 'success':
-                return <CheckCircle2 className="text-emerald-500 w-4 h-4" />;
-            case 'error':
-                return <XCircle className="text-red-500 w-4 h-4" />;
-            default:
-                return <div className="w-4 h-4 rounded-full border border-slate-700" />;
-        }
-    };
-
-    return (
-        <div className={`p-3 rounded-xl flex justify-between items-center transition-all duration-300 ${status === 'error' ? 'bg-red-500/5 border border-red-500/20' : 'bg-slate-900 border border-white/5'
-            }`}>
-            <span className={`text-xs font-bold uppercase tracking-wider ${status === 'error' ? 'text-red-400' : 'text-slate-400'}`}>{label}</span>
-            {getIcon()}
-        </div>
-    );
-};

@@ -57,7 +57,7 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, onPublishSuccess, o
             {currentStep === 'processing' && (
                 <div className="max-w-[500px] mx-auto w-full flex-1 flex flex-col justify-center">
                     <ProcessingStep status={processingStatus} errorMsg={errorMsg} />
-                    {(processingStatus.lyrics === 'error' || processingStatus.storyboard === 'error') && (
+                    {processingStatus.status === 'error' && (
                         <div className="flex flex-col items-center gap-4 mt-8">
                             <button
                                 onClick={resetStudio}

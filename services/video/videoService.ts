@@ -22,15 +22,17 @@ export const videoService = {
         logger.trackEvent('video_generation_started', { fileName: file.name, style, aspectRatio });
 
         try {
-            // Optimistic progress update
-            onProgress?.({ lyrics: 'loading', storyboard: 'loading' });
+            // Phase 1: Uploading
+            onProgress?.({ status: 'loading', phase: 'uploading', message: 'Preparing audio file...' });
 
             const base64Data = extractBase64Data(await fileToBase64(file));
+
+            // Phase 2: Generating
+            onProgress?.({ phase: 'generating', message: 'AI generating lyrics and storyboard...' });
 
             const apiUrl = getApiUrl('generateVideoAssets');
             const headers = await getAuthHeaders();
 
-            // Call the backend endpoint
             const response = await fetch(apiUrl, {
                 method: 'POST',
                 headers,
@@ -47,7 +49,13 @@ export const videoService = {
                 throw new Error(errorData.error || `Server error: ${response.statusText}`);
             }
 
+            // Phase 3: Processing images (returned from backend)
+            onProgress?.({ phase: 'processing_images', message: 'Processing scene images...' });
+
             const { audioUrl, lrcContent, scenes: rawScenes } = await response.json();
+
+            // Phase 4: Finalizing
+            onProgress?.({ phase: 'finalizing', message: 'Assembling final output...' });
 
             // Client-side post-processing
             const parsedLyrics = parseLrc(lrcContent || "");
@@ -65,7 +73,7 @@ export const videoService = {
                 status: s.imageUrl ? 'completed' : 'pending' as const
             }));
 
-            onProgress?.({ lyrics: 'success', storyboard: 'success' });
+            onProgress?.({ status: 'success', phase: 'finalizing', message: 'Complete!' });
 
             stopTimer();
             logger.trackEvent('video_generation_completed', { sceneCount: scenes.length });
@@ -74,9 +82,10 @@ export const videoService = {
 
         } catch (error: any) {
             stopTimer();
-            onProgress?.({ lyrics: 'error', storyboard: 'error' });
+            onProgress?.({ status: 'error', message: error.message || 'Generation failed' });
             logger.trackError('Video Asset Generation Failed', { error: error.message });
             throw error;
         }
     }
 };
+
