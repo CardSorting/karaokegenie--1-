@@ -7,22 +7,23 @@ const getClient = () => {
     return new GoogleGenAI({ apiKey });
 };
 
+import { retry } from '../../utils/retry';
+
 export const generateBackgroundImage = async (prompt: string, aspectRatio: string): Promise<string> => {
     const ai = getClient();
-    try {
+
+    return retry(async () => {
         const response = await ai.models.generateContent({
             model: 'gemini-2.5-flash-image',
             contents: { parts: [{ text: PROMPTS.IMAGE_GENERATION(prompt) }] },
             config: {
                 imageConfig: {
-                    aspectRatio: (aspectRatio === '9:16' ? '9:16' : '16:9') as any, // Simple mapping
+                    aspectRatio: (aspectRatio === '9:16' ? '9:16' : '16:9') as any,
                     imageSize: '1K'
                 }
             }
         });
 
-        // Extract image from parts
-        // New Gemini models return image in candidates[0].content.parts
         const parts = response.candidates?.[0]?.content?.parts || [];
         const imgPart = parts.find(p => p.inlineData);
 
@@ -30,12 +31,13 @@ export const generateBackgroundImage = async (prompt: string, aspectRatio: strin
             return `data:image/png;base64,${imgPart.inlineData.data}`;
         }
 
-        console.warn("No image data found in response, falling back to text if available");
-        return response.text || "";
-    } catch (e) {
-        console.error("Gemini Image Generation failed", e);
-        throw e;
-    }
+        // Handle safety filter or empty response
+        if (response.candidates?.[0]?.finishReason === 'SAFETY') {
+            throw new Error("IMAGE_SAFETY_FILTERED");
+        }
+
+        throw new Error("EMPTY_IMAGE_RESPONSE");
+    }, { maxRetries: 2, initialDelay: 2000 });
 };
 
 export const generateLrcFromAudio = async (audioBase64: string, mimeType: string): Promise<string> => {

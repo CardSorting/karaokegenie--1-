@@ -143,31 +143,50 @@ export const videoService = {
             const rawScenes = await generateStoryboardFromAudio(audioBase64, file.type, style);
 
             // Phase 5: Generate Images for Scenes
-            onProgress?.({ phase: 'processing_images', message: `AI generating visuals for ${rawScenes.length} scenes...` });
+            const totalScenes = rawScenes.length;
+            const scenesWithImages: Scene[] = [];
 
-            const scenesWithImages = await Promise.all(rawScenes.map(async (s: any, i: number) => {
+            for (let i = 0; i < totalScenes; i++) {
+                const s = rawScenes[i];
+                onProgress?.({
+                    phase: 'processing_images',
+                    message: `AI generating visuals (${i + 1}/${totalScenes})...`
+                });
+
                 try {
-                    const imageUrl = await generateBackgroundImage(s.prompt, aspectRatio);
-                    return {
+                    let imageUrl: string;
+                    try {
+                        imageUrl = await generateBackgroundImage(s.prompt, aspectRatio);
+                    } catch (err: any) {
+                        if (err.message === "IMAGE_SAFETY_FILTERED") {
+                            console.warn(`Safety filter hit for scene ${i}, retrying with safe prompt`);
+                            // Fallback to a safe, generic but related prompt
+                            imageUrl = await generateBackgroundImage(`Artistic cinematic visualization of ${s.description}`, aspectRatio);
+                        } else {
+                            throw err;
+                        }
+                    }
+
+                    scenesWithImages.push({
                         id: `scene-${i}-${Date.now()}`,
                         time: s.time || (i * 15),
                         description: s.description || `Scene ${i + 1}`,
                         prompt: s.prompt || "Abstract",
                         imageUrl: imageUrl,
                         status: 'completed' as const
-                    };
+                    });
                 } catch (err) {
                     console.error(`Failed to generate image for scene ${i}`, err);
-                    return {
+                    scenesWithImages.push({
                         id: `scene-${i}-${Date.now()}`,
                         time: s.time || (i * 15),
                         description: s.description || `Scene ${i + 1}`,
                         prompt: s.prompt || "Abstract",
                         imageUrl: null,
                         status: 'error' as const
-                    };
+                    });
                 }
-            }));
+            }
 
             // Phase 6: Finalizing
             onProgress?.({ phase: 'finalizing', message: 'Complete!' });
