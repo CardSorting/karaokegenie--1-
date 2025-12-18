@@ -3,7 +3,7 @@ import { LyricLine, RecorderState, Scene, AppStep, ProcessingState, AspectRatio 
 import { parseLrc } from '../utils/lrcParser';
 import { fileToBase64, extractBase64Data } from '../utils/fileUtils';
 import { generateBackgroundImage } from '../services/geminiService';
-import { videoService } from '../services/videoService';
+import { useVideoGeneration } from './useVideoGeneration';
 import { useAudioPlayer } from './useAudioPlayer';
 import { useSubscription } from './useSubscription';
 import { PRICING_TIERS } from '../config/pricing';
@@ -21,25 +21,22 @@ export const useCreationStudio = () => {
 
     // Flow State
     const [currentStep, setCurrentStep] = useState<AppStep>('upload');
-    const [processingStatus, setProcessingStatus] = useState<ProcessingState>({ lyrics: 'idle', storyboard: 'idle' });
-    const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    // Video Generation Hook
+    const { generate, progress: generationProgress, error: generationError } = useVideoGeneration();
+    const [manualError, setManualError] = useState<string | null>(null);
+    const setErrorMsg = setManualError;
+    const errorMsg = manualError || generationError;
+
+    // Sync hook progress to local state exposure or just use hook's progress
+    // But since this hook exposes processingStatus, we can just return a computed property or sync it.
+    // For simplicity, we'll derive processingStatus from the hook during generation.
+    const processingStatus = generationProgress;
 
     // Asset State
     const [audioSrc, setAudioSrc] = useState<string | null>(null);
     const [audioFile, setAudioFile] = useState<File | null>(null);
     const [lrcContent, setLrcContent] = useState<string>("");
     const [parsedLyrics, setParsedLyrics] = useState<LyricLine[]>([]);
-
-    // ENFORCE DURATION LIMITS
-    const maxDuration = 500;
-    const tierName = tier === 'premium' ? 'Superstar' : tier === 'pro' ? 'Artist' : 'Starter';
-
-    useEffect(() => {
-        if (currentStep === 'processing' && audioPlayer.duration > maxDuration) {
-            setErrorMsg(`Song is too long (${Math.round(audioPlayer.duration)}s). As a ${tierName}, your limit is ${maxDuration}s. Please upgrade or use a shorter clip.`);
-            resetStudio();
-        }
-    }, [audioPlayer.duration, currentStep, maxDuration, tierName]);
 
     const handleUpload = async (file: File) => {
         setAudioFile(file);
@@ -58,23 +55,21 @@ export const useCreationStudio = () => {
         setCurrentStep('processing');
 
         try {
-            setProcessingStatus({ lyrics: 'loading', storyboard: 'loading' });
+            const result = await generate(file, selectedStyle); // Use the hook
 
-            const result = await videoService.generateAssets(file, selectedStyle, (progress) => {
-                setProcessingStatus(prev => ({ ...prev, ...progress }));
-            });
+            if (!result) {
+                // Hook handles error state
+                return;
+            }
 
             setLrcContent(result.lrcContent);
             setParsedLyrics(result.parsedLyrics);
             setScenes(result.scenes);
 
-            // Final check to ensure all are success (in case they finished but callback didn't run last)
-            setProcessingStatus({ lyrics: 'success', storyboard: 'success' });
-            setTimeout(() => setCurrentStep('studio'), 800);
+            // Transition
+            setTimeout(() => setCurrentStep('studio'), 500);
         } catch (err: any) {
             setErrorMsg(err.message);
-            setProcessingStatus({ lyrics: 'error', storyboard: 'error' });
-            // Don't immediately redirect, let the user see the error in ProcessingStep
         }
     };
 

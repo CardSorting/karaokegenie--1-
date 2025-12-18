@@ -1,8 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { KaraokeVideo, User, LyricLine, Scene } from '../types';
-import { renderKaraokeVideoToMp4 } from '../services/videoExportService';
-import { uploadVideo, uploadImageFromUrl } from '../services/storageService';
-import { addVideo } from '../services/dataService';
+import React from 'react';
+import { User, LyricLine, Scene } from '../types';
+import { useVideoPublish } from '../hooks/useVideoPublish';
 import { Upload, X, Loader2, CheckCircle2, AlertCircle, Rocket } from 'lucide-react';
 
 export type PublishState = 'idle' | 'rendering' | 'uploading' | 'publishing' | 'done' | 'error';
@@ -29,125 +27,22 @@ export const PublishModal: React.FC<PublishModalProps> = ({
     onClose,
     onSuccess
 }) => {
-    const [publishState, setPublishState] = useState<PublishState>('idle');
-    const [progress, setProgress] = useState(0);
-    const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const { publishState, progress, errorMsg, publish, cancel } = useVideoPublish({
+        currentUser,
+        onSuccess
+    });
 
-    const abortControllerRef = useRef<AbortController | null>(null);
-
-    useEffect(() => {
-        return () => {
-            if (abortControllerRef.current) {
-                abortControllerRef.current.abort();
-            }
-        };
-    }, []);
-
-    const startPublish = async () => {
-        setPublishState('rendering');
-        setProgress(0);
-        setErrorMsg(null);
-        abortControllerRef.current = new AbortController();
-
-        try {
-            // Step 1: Build temporary video object for rendering
-            const tempVideo: KaraokeVideo = {
-                id: 'temp-render',
-                userId: currentUser.id,
-                user: currentUser,
-                audioUrl: audioUrl,
-                thumbnailUrl: scenes.length > 0 ? scenes[0].imageUrl : null,
-                title: title,
-                lyrics: lyrics,
-                scenes: scenes,
-                duration: duration,
-                viewCount: 0,
-                createdAt: Date.now(),
-                genre: 'Pop'
-            };
-
-            // Step 2: Render video to MP4
-            const videoBlob = await renderKaraokeVideoToMp4(
-                tempVideo,
-                abortControllerRef.current.signal,
-                (percent) => {
-                    // Rendering is 0-60% of total progress
-                    setProgress(percent * 0.6);
-                },
-                currentUser.subscriptionTier === 'free' || !currentUser.subscriptionTier,
-                currentUser.subscriptionTier || 'free'
-            );
-
-            if (abortControllerRef.current?.signal.aborted) {
-                return;
-            }
-
-            // Step 3: Upload video to storage
-            setPublishState('uploading');
-            setProgress(65);
-
-            const videoUrl = await uploadVideo(videoBlob, currentUser.id, title);
-            setProgress(80);
-
-            // Step 4: Upload thumbnail (first scene image)
-            let thumbnailUrl = null;
-            if (scenes.length > 0 && scenes[0].imageUrl) {
-                if (scenes[0].imageUrl.startsWith('data:')) {
-                    thumbnailUrl = await uploadImageFromUrl(scenes[0].imageUrl, currentUser.id);
-                } else {
-                    thumbnailUrl = scenes[0].imageUrl;
-                }
-            }
-            setProgress(90);
-
-            // Step 5: Add video to feed
-            setPublishState('publishing');
-
-            await addVideo({
-                userId: currentUser.id,
-                user: currentUser,
-                audioUrl: videoUrl, // Now stores the rendered MP4 URL
-                thumbnailUrl: thumbnailUrl,
-                title: title,
-                lyrics: lyrics,
-                scenes: scenes,
-                duration: duration,
-                genre: 'Pop'
-            });
-
-            setProgress(100);
-            setPublishState('done');
-
-            // Auto-close and notify success after a brief delay
-            setTimeout(() => {
-                onSuccess();
-            }, 1500);
-
-        } catch (err: any) {
-            if (abortControllerRef.current?.signal.aborted) {
-                console.log("Publish aborted");
-                setPublishState('idle');
-            } else {
-                console.error("Publish failed", err);
-                setErrorMsg(err.message || "An unknown error occurred.");
-                setPublishState('error');
-            }
-        }
-    };
-
-    const cancelPublish = () => {
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort();
-        }
-        setPublishState('idle');
+    const handlePublish = () => {
+        publish(audioUrl, title, lyrics, scenes, duration);
     };
 
     const handleClose = () => {
         if (publishState === 'rendering' || publishState === 'uploading' || publishState === 'publishing') {
-            cancelPublish();
+            cancel();
         }
         onClose();
     };
+
 
     const getStatusMessage = () => {
         switch (publishState) {
@@ -245,7 +140,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
                                     Cancel
                                 </button>
                                 <button
-                                    onClick={startPublish}
+                                    onClick={handlePublish}
                                     className="px-5 py-2.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 transition-colors font-medium flex items-center gap-2"
                                 >
                                     <Upload className="w-4 h-4" />
@@ -273,7 +168,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
                                     Close
                                 </button>
                                 <button
-                                    onClick={startPublish}
+                                    onClick={handlePublish}
                                     className="px-5 py-2.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 transition-colors font-medium"
                                 >
                                     Try Again

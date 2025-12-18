@@ -127,12 +127,18 @@ export class VisualizerRenderer {
     }
   }
 
-  private isImageReady(scene: Scene) {
-    return scene.imageUrl && this.imageCache.has(scene.imageUrl) && this.imageCache.get(scene.imageUrl)?.complete;
+  private isImageReady(scene: Scene): boolean {
+    if (!scene.imageUrl) return false;
+    const img = this.imageCache.get(scene.imageUrl);
+    if (!img) return false;
+    return img.complete && img.naturalWidth > 0;
   }
 
   private drawLayer(scene: Scene, time: number, opacity: number, index: number, bassScale: number) {
-    const img = this.imageCache.get(scene.imageUrl!)!;
+    if (!scene.imageUrl) return;
+    const img = this.imageCache.get(scene.imageUrl);
+    if (!img || !img.complete || img.naturalWidth === 0) return;
+
     const timeOffset = time - scene.time;
     const progress = (timeOffset % 20) / 20; // 20s loop for Ken Burns
     const zoom = 0.15;
