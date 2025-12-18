@@ -25,7 +25,8 @@ export const videoService = {
         });
 
         if (!response.ok) {
-            throw new Error(`Failed to get upload URL: ${response.statusText}`);
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.error || `Failed to get upload URL: ${response.statusText}`);
         }
 
         return response.json();

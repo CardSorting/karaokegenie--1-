@@ -33,6 +33,7 @@ export class GCSService {
             options.contentType = contentType;
         }
 
+        console.log(`[GCSService] Generating signed URL for ${this.bucketName}/${destination} (action: ${action})...`);
         const [url] = await bucket.file(destination).getSignedUrl(options);
         return url;
     }
