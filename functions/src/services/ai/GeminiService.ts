@@ -67,25 +67,44 @@ export class GeminiService {
     }
 
     async generateStoryboard(audioBase64: string, mimeType: string, style: string): Promise<any[]> {
-        const response = await this.client.models.generateContent({
-            model: 'gemini-2.0-flash',
-            contents: {
-                parts: [
-                    { text: PROMPTS.STORYBOARD_USER(style || 'Cinematic', STYLES_CONFIG[style || ''] || '') },
-                    { inlineData: { mimeType, data: audioBase64 } }
-                ]
-            },
-            config: {
-                systemInstruction: PROMPTS.STORYBOARD_SYSTEM,
-                responseMimeType: "application/json",
-                responseSchema: STORYBOARD_SCHEMA
-            }
-        });
+        console.log(`[GeminiService] Generating storyboard with style: ${style}`);
 
         try {
-            return JSON.parse(response.text || "[]");
-        } catch (e) {
-            console.error('Failed to parse storyboard JSON', e);
+            const response = await this.client.models.generateContent({
+                model: 'gemini-2.0-flash',
+                contents: {
+                    parts: [
+                        { text: PROMPTS.STORYBOARD_USER(style || 'Cinematic', STYLES_CONFIG[style || ''] || '') },
+                        { inlineData: { mimeType, data: audioBase64 } }
+                    ]
+                },
+                config: {
+                    systemInstruction: PROMPTS.STORYBOARD_SYSTEM,
+                    responseMimeType: "application/json",
+                    responseSchema: STORYBOARD_SCHEMA
+                }
+            });
+
+            let text = response.text || "[]";
+
+            // Log raw response for debugging
+            console.log(`[GeminiService] Raw storyboard response length: ${text.length}`);
+
+            // Clean up potential markdown formatting
+            text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+
+            const scenes = JSON.parse(text);
+
+            if (!Array.isArray(scenes)) {
+                console.warn('[GeminiService] Parsed storyboard is not an array:', scenes);
+                return [];
+            }
+
+            console.log(`[GeminiService] Successfully parsed ${scenes.length} scenes`);
+            return scenes;
+
+        } catch (e: any) {
+            console.error('[GeminiService] Failed to generate/parse storyboard:', e);
             return [];
         }
     }

@@ -31,6 +31,8 @@ export class VideoAssemblyService {
             // Collect all unique URLs: Audio + all Scene images
             const imageUrls = request.scenes.map(s => s.imageUrl).filter(url => !!url);
 
+            console.log(`[VideoAssemblyService] Processing ${request.scenes.length} scenes with ${imageUrls.length} valid images`);
+
             // We can download everything in parallel using MediaService, 
             // OR keep audio separate if we want clear naming. 
             // Let's do audio separate to ensure we know which file is audio clearly, 
@@ -88,6 +90,8 @@ export class VideoAssemblyService {
             }
 
             const concatFilePath = path.join(workDir, 'images.txt');
+            // Debug the concat file content
+            console.log(`[VideoAssemblyService] Concat file content:\n${concatList}`);
             await fs.writeFile(concatFilePath, concatList);
 
             // 3. Generate Subtitles
