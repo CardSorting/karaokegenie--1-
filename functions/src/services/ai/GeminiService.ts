@@ -40,6 +40,53 @@ const STORYBOARD_SCHEMA = {
     }
 };
 
+// Retry configuration
+const MAX_RETRIES = 3;
+const INITIAL_DELAY_MS = 1000;
+
+/**
+ * Sleep utility for retry delays
+ */
+function sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
+ * Retry wrapper with exponential backoff
+ */
+async function withRetry<T>(
+    operation: () => Promise<T>,
+    operationName: string,
+    maxRetries: number = MAX_RETRIES
+): Promise<T> {
+    let lastError: Error | null = null;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+            return await operation();
+        } catch (error: any) {
+            lastError = error;
+            const isRetryable =
+                error.message?.includes('fetch failed') ||
+                error.message?.includes('ECONNRESET') ||
+                error.message?.includes('timeout') ||
+                error.message?.includes('503') ||
+                error.message?.includes('429');
+
+            if (!isRetryable || attempt === maxRetries) {
+                console.error(`[GeminiService] ${operationName} failed after ${attempt} attempts:`, error.message);
+                throw error;
+            }
+
+            const delay = INITIAL_DELAY_MS * Math.pow(2, attempt - 1);
+            console.warn(`[GeminiService] ${operationName} attempt ${attempt} failed, retrying in ${delay}ms...`);
+            await sleep(delay);
+        }
+    }
+
+    throw lastError;
+}
+
 export class GeminiService {
     private client: GoogleGenAI;
 
@@ -52,26 +99,31 @@ export class GeminiService {
     }
 
     async generateLyrics(audioBase64: string, mimeType: string): Promise<string> {
-        const response = await this.client.models.generateContent({
-            model: 'gemini-3-flash-preview',
-            contents: {
-                parts: [
-                    { text: PROMPTS.LYRICS_TRANSCRIPTION },
-                    { inlineData: { mimeType, data: audioBase64 } }
-                ]
-            },
-        });
+        return withRetry(async () => {
+            console.log('[GeminiService] Generating lyrics...');
 
-        const text = response.text || "";
-        return text.replace(/```lrc/g, '').replace(/```/g, '').trim();
+            const response = await this.client.models.generateContent({
+                model: 'gemini-2.5-flash',
+                contents: {
+                    parts: [
+                        { text: PROMPTS.LYRICS_TRANSCRIPTION },
+                        { inlineData: { mimeType, data: audioBase64 } }
+                    ]
+                },
+            });
+
+            const text = response.text || "";
+            console.log(`[GeminiService] Lyrics generated, length: ${text.length}`);
+            return text.replace(/```lrc/g, '').replace(/```/g, '').trim();
+        }, 'generateLyrics');
     }
 
     async generateStoryboard(audioBase64: string, mimeType: string, style: string): Promise<any[]> {
-        console.log(`[GeminiService] Generating storyboard with style: ${style}`);
+        return withRetry(async () => {
+            console.log(`[GeminiService] Generating storyboard with style: ${style}`);
 
-        try {
             const response = await this.client.models.generateContent({
-                model: 'gemini-3-flash-preview',
+                model: 'gemini-2.5-flash',
                 contents: {
                     parts: [
                         { text: PROMPTS.STORYBOARD_USER(style || 'Cinematic', STYLES_CONFIG[style || ''] || '') },
@@ -86,8 +138,6 @@ export class GeminiService {
             });
 
             let text = response.text || "[]";
-
-            // Log raw response for debugging
             console.log(`[GeminiService] Raw storyboard response length: ${text.length}`);
 
             // Clean up potential markdown formatting
@@ -102,11 +152,7 @@ export class GeminiService {
 
             console.log(`[GeminiService] Successfully parsed ${scenes.length} scenes`);
             return scenes;
-
-        } catch (e: any) {
-            console.error('[GeminiService] Failed to generate/parse storyboard:', e);
-            return [];
-        }
+        }, 'generateStoryboard');
     }
 }
 

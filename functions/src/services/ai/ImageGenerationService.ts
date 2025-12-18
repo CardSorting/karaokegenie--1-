@@ -55,13 +55,14 @@ export class ImageGenerationService {
 
         try {
             // Run the model - Replicate handles polling internally
+            // z-image-turbo optimal settings: 9 steps, guidance_scale 0.0
             const output = await this.replicate.run(REPLICATE_MODEL, {
                 input: {
                     prompt,
                     width,
                     height,
-                    num_inference_steps: 4, // z-image-turbo is fast, 4 steps is recommended
-                    guidance_scale: 0, // CFG-free for turbo model
+                    num_inference_steps: 9, // z-image-turbo optimal setting (8 forward passes)
+                    guidance_scale: 0.0, // CFG-free for turbo models
                     negative_prompt: 'low quality, blurry, distorted, low resolution',
                 }
             }) as string | string[];
