@@ -53,7 +53,7 @@ export class GeminiService {
 
     async generateLyrics(audioBase64: string, mimeType: string): Promise<string> {
         const response = await this.client.models.generateContent({
-            model: 'gemini-2.0-flash',
+            model: 'gemini-3-flash-preview',
             contents: {
                 parts: [
                     { text: PROMPTS.LYRICS_TRANSCRIPTION },
@@ -71,7 +71,7 @@ export class GeminiService {
 
         try {
             const response = await this.client.models.generateContent({
-                model: 'gemini-2.0-flash',
+                model: 'gemini-3-flash-preview',
                 contents: {
                     parts: [
                         { text: PROMPTS.STORYBOARD_USER(style || 'Cinematic', STYLES_CONFIG[style || ''] || '') },

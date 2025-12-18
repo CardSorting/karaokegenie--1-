@@ -16,6 +16,7 @@ interface VisualizerCanvasProps {
 
 export interface VisualizerHandle {
   getCanvas: () => HTMLCanvasElement | null;
+  clearCache: () => void;
 }
 
 const VisualizerCanvas = forwardRef<VisualizerHandle, VisualizerCanvasProps>(({
@@ -33,9 +34,10 @@ const VisualizerCanvas = forwardRef<VisualizerHandle, VisualizerCanvasProps>(({
   const rendererRef = useRef<VisualizerRenderer | null>(null);
   const reqIdRef = useRef<number>(0);
 
-  // Expose canvas for recorder
+  // Expose canvas and clearCache for recorder/cleanup
   useImperativeHandle(ref, () => ({
     getCanvas: () => canvasRef.current,
+    clearCache: () => rendererRef.current?.clearCache(),
   }));
 
   // Init Renderer
@@ -46,6 +48,13 @@ const VisualizerCanvas = forwardRef<VisualizerHandle, VisualizerCanvasProps>(({
         rendererRef.current = new VisualizerRenderer(ctx);
       }
     }
+
+    // Cleanup on unmount - clear image cache to free memory
+    return () => {
+      if (rendererRef.current) {
+        rendererRef.current.clearCache();
+      }
+    };
   }, []);
 
   // Update Dimensions

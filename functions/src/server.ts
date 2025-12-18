@@ -586,6 +586,8 @@ const createWorkflow = (prompt: string, width: number, height: number) => ({
 app.post('/generateImage', authenticate, async (req, res) => {
     try {
         const { prompt, aspectRatio } = req.body;
+        const authenticatedUser = (req as any).user;
+
         if (!prompt) {
             return res.status(400).json({ error: 'Prompt is required' });
         }
@@ -651,12 +653,30 @@ app.post('/generateImage', authenticate, async (req, res) => {
             return res.status(504).json({ error: 'Generation timed out' });
         }
 
-        // Return the filename. The client can then use the /image-output/:filename endpoint.
-        // We'll return the full proxy URL to make it easy for the client.
-        const baseUrl = `${req.protocol}://${req.get('host')}`;
-        const imageUrl = `${baseUrl}/image-output/${filename}`;
+        // 3. Download image from Modal and upload to GCS
+        const modalImageUrl = `${MODAL_API_URL}/outputs/${filename}`;
+        const imageResponse = await fetch(modalImageUrl);
 
-        res.status(200).json({ imageUrl, filename });
+        if (!imageResponse.ok) {
+            throw new Error(`Failed to download image from Modal: ${imageResponse.status}`);
+        }
+
+        const arrayBuffer = await imageResponse.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+
+        // Import GCS service
+        const { gcsService } = await import('./services/storage/gcsService');
+
+        // Generate unique filename with user ID for organization
+        const timestamp = Date.now();
+        const gcsFilename = `generated_images/${authenticatedUser.uid}/${timestamp}_${filename}`;
+
+        // Upload to GCS and get public URL
+        const imageUrl = await gcsService.uploadFromBuffer(buffer, gcsFilename, 'image/png');
+
+        console.log(`[generateImage] Uploaded to GCS: ${imageUrl}`);
+
+        res.status(200).json({ imageUrl, filename: gcsFilename });
         return;
     } catch (error: any) {
         console.error('Error in /generateImage:', error);

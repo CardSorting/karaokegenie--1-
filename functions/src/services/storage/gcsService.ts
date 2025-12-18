@@ -29,6 +29,30 @@ export class GCSService {
         });
         return url;
     }
+
+    /**
+     * Upload image data from a buffer directly to GCS.
+     * Returns a public URL for the uploaded file.
+     */
+    async uploadFromBuffer(buffer: Buffer, destination: string, contentType: string = 'image/png'): Promise<string> {
+        const bucket = this.storage.bucket(this.bucketName);
+        const file = bucket.file(destination);
+
+        console.log(`[GCSService] Uploading buffer to ${this.bucketName}/${destination}...`);
+
+        await file.save(buffer, {
+            metadata: {
+                contentType,
+                cacheControl: 'public, max-age=31536000', // Cache for 1 year
+            },
+        });
+
+        // Make the file publicly readable
+        await file.makePublic();
+
+        // Return the public URL
+        return `https://storage.googleapis.com/${this.bucketName}/${destination}`;
+    }
 }
 
 export const gcsService = new GCSService();

@@ -5,12 +5,15 @@ interface Particle {
   size: number; alpha: number; life: number;
 }
 
+const MAX_CACHE_SIZE = 20; // Maximum number of images to cache
+
 export class VisualizerRenderer {
   private ctx: CanvasRenderingContext2D;
   private width: number = 0;
   private height: number = 0;
   private particles: Particle[] = [];
   private imageCache: Map<string, HTMLImageElement> = new Map();
+  private cacheOrder: string[] = []; // Track access order for LRU eviction
 
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx;
@@ -24,6 +27,40 @@ export class VisualizerRenderer {
     }
   }
 
+  /**
+   * Clear all cached images to free memory.
+   * Call this when navigating away or on component unmount.
+   */
+  public clearCache() {
+    this.imageCache.clear();
+    this.cacheOrder = [];
+    console.log('[VisualizerRenderer] Cache cleared');
+  }
+
+  /**
+   * Evict oldest images when cache exceeds limit (LRU eviction)
+   */
+  private evictOldestIfNeeded() {
+    while (this.cacheOrder.length > MAX_CACHE_SIZE) {
+      const oldestUrl = this.cacheOrder.shift();
+      if (oldestUrl) {
+        this.imageCache.delete(oldestUrl);
+        console.log(`[VisualizerRenderer] Evicted oldest image from cache. Size: ${this.imageCache.size}`);
+      }
+    }
+  }
+
+  /**
+   * Update access order for LRU tracking
+   */
+  private touchCacheEntry(url: string) {
+    const idx = this.cacheOrder.indexOf(url);
+    if (idx > -1) {
+      this.cacheOrder.splice(idx, 1);
+    }
+    this.cacheOrder.push(url);
+  }
+
   public preloadImages(scenes: Scene[]) {
     scenes.forEach(scene => {
       if (scene.imageUrl && !this.imageCache.has(scene.imageUrl)) {
@@ -31,6 +68,8 @@ export class VisualizerRenderer {
         img.crossOrigin = "anonymous";
         img.src = scene.imageUrl;
         this.imageCache.set(scene.imageUrl, img);
+        this.cacheOrder.push(scene.imageUrl);
+        this.evictOldestIfNeeded();
       }
     });
   }
