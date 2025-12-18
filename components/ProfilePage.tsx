@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { getGradient } from '../utils/styleUtils';
 import { useProfileData } from '../hooks/useProfileData';
 import SubscriptionManagement from './SubscriptionManagement';
+import EditProfileModal from './EditProfileModal';
 
 interface ProfilePageProps {
     userId: string;
@@ -15,8 +16,9 @@ interface ProfilePageProps {
 
 const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick }) => {
     const { currentUser } = useAuth();
-    const { user, videos, bookmarkedVideos, loading } = useProfileData(userId);
+    const { user, videos, bookmarkedVideos, loading, refreshProfile } = useProfileData(userId);
     const [activeTab, setActiveTab] = useState<'videos' | 'images' | 'bookmarks' | 'subscription'>('videos');
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
     if (loading) {
         return (
@@ -76,7 +78,10 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
                             <p className="text-sm md:text-base font-bold text-slate-400">@{user.username}</p>
 
                             {isCurrentUser && (
-                                <button className="mt-3 px-6 py-1.5 rounded-md bg-white/10 hover:bg-white/15 text-white text-sm font-black transition-colors border border-white/5">
+                                <button
+                                    onClick={() => setIsEditModalOpen(true)}
+                                    className="mt-3 px-6 py-1.5 rounded-md bg-white/10 hover:bg-white/15 text-white text-sm font-black transition-colors border border-white/5"
+                                >
                                     Edit profile
                                 </button>
                             )}
@@ -220,6 +225,15 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ userId, onBack, onVideoClick 
                     )}
                 </div>
             </div>
+
+            {isCurrentUser && (
+                <EditProfileModal
+                    isOpen={isEditModalOpen}
+                    onClose={() => setIsEditModalOpen(false)}
+                    user={user}
+                    onUpdate={() => refreshProfile()}
+                />
+            )}
         </div>
     );
 };

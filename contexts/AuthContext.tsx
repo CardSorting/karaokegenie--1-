@@ -6,7 +6,7 @@ import {
     signOut,
     onAuthStateChanged
 } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../firebaseConfig';
 import { User } from '../types';
 
@@ -32,18 +32,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
+        let unsubscribeUser: (() => void) | undefined;
+
+        const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
             if (firebaseUser) {
-                // Check if user exists in Firestore
                 const userRef = doc(db, 'users', firebaseUser.uid);
+
+                // Initial check and creation if needed
                 const userSnap = await getDoc(userRef);
-
-                let userData: User;
-
-                if (userSnap.exists()) {
-                    userData = { id: userSnap.id, ...userSnap.data() } as User;
-                } else {
-                    // Create new user in Firestore
+                if (!userSnap.exists()) {
                     const newUser: User = {
                         id: firebaseUser.uid,
                         username: firebaseUser.displayName?.split(' ')[0].toLowerCase() + Math.floor(Math.random() * 1000) || 'user' + Math.floor(Math.random() * 1000),
@@ -53,16 +50,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                         createdAt: Date.now(),
                     };
                     await setDoc(userRef, newUser);
-                    userData = newUser;
                 }
-                setCurrentUser(userData);
+
+                // Listen for real-time updates
+                unsubscribeUser = onSnapshot(userRef, (doc) => {
+                    if (doc.exists()) {
+                        setCurrentUser({ id: doc.id, ...doc.data() } as User);
+                    }
+                    setLoading(false);
+                });
             } else {
+                if (unsubscribeUser) unsubscribeUser();
                 setCurrentUser(null);
+                setLoading(false);
             }
-            setLoading(false);
         });
 
-        return () => unsubscribe();
+        return () => {
+            unsubscribeAuth();
+            if (unsubscribeUser) unsubscribeUser();
+        };
     }, []);
 
     const signInWithGoogle = async () => {

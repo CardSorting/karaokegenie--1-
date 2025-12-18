@@ -232,3 +232,63 @@ export const getBookmarkedVideos = async (userId: string): Promise<KaraokeVideo[
         return [];
     }
 };
+export const RESERVED_USERNAMES = [
+    'admin', 'administrator', 'system', 'root', 'support', 'help', 'api',
+    'dreambees', 'dreambeesai', 'official', 'mod', 'moderator', 'staff'
+];
+
+// Check if username is available
+export const isUsernameAvailable = async (username: string, excludeUserId?: string): Promise<boolean> => {
+    const cleanUsername = username.trim().toLowerCase();
+
+    // Check reserved list first
+    if (RESERVED_USERNAMES.includes(cleanUsername)) return false;
+
+    // Check Firestore
+    const usersRef = collection(db, USERS_COLLECTION);
+    const q = query(usersRef, where('username', '==', cleanUsername));
+    const snapshot = await getDocs(q);
+
+    if (snapshot.empty) return true;
+
+    // If we have a match, check if it's the current user (allowed)
+    if (excludeUserId) {
+        return snapshot.docs.every(doc => doc.id === excludeUserId);
+    }
+
+    return false;
+};
+
+// Update user profile
+export const updateUserProfile = async (userId: string, data: Partial<User>): Promise<void> => {
+    try {
+        const userRef = doc(db, USERS_COLLECTION, userId);
+
+        // Basic backend-side sanitization
+        const sanitizedData = { ...data };
+        if (sanitizedData.displayName) sanitizedData.displayName = sanitizedData.displayName.trim();
+
+        if (sanitizedData.username) {
+            const cleanUsername = sanitizedData.username.trim().toLowerCase();
+
+            // Re-validate on backend
+            if (RESERVED_USERNAMES.includes(cleanUsername)) {
+                throw new Error('This username is reserved and cannot be used.');
+            }
+
+            const available = await isUsernameAvailable(cleanUsername, userId);
+            if (!available) {
+                throw new Error('This username is already taken.');
+            }
+
+            sanitizedData.username = cleanUsername;
+        }
+
+        if (sanitizedData.bio) sanitizedData.bio = sanitizedData.bio.trim();
+
+        await updateDoc(userRef, sanitizedData as any);
+    } catch (error) {
+        console.error("Error updating user profile: ", error);
+        throw error;
+    }
+};

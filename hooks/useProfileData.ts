@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { User, KaraokeVideo } from '../types';
-import { getUser, getUserVideos, getBookmarkedVideos } from '../services/dataService';
+import { getUserVideos, getBookmarkedVideos } from '../services/dataService';
 import { useAuth } from '../contexts/AuthContext';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../firebaseConfig';
 
 export const useProfileData = (userId: string) => {
     const { currentUser } = useAuth();
@@ -10,30 +12,43 @@ export const useProfileData = (userId: string) => {
     const [bookmarkedVideos, setBookmarkedVideos] = useState<KaraokeVideo[]>([]);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        const loadData = async () => {
-            setLoading(true);
-            try {
-                const userData = await getUser(userId);
-                if (userData) {
-                    setUser(userData);
-                    const userVideos = await getUserVideos(userId);
-                    setVideos(userVideos);
+    const loadContent = async () => {
+        try {
+            const userVideos = await getUserVideos(userId);
+            setVideos(userVideos);
 
-                    // If viewing own profile, also load bookmarks
-                    if (currentUser && currentUser.id === userId) {
-                        const bookmarks = await getBookmarkedVideos(userId);
-                        setBookmarkedVideos(bookmarks);
-                    }
-                }
-            } catch (err) {
-                console.error("Failed to load profile data", err);
-            } finally {
-                setLoading(false);
+            if (currentUser && currentUser.id === userId) {
+                const bookmarks = await getBookmarkedVideos(userId);
+                setBookmarkedVideos(bookmarks);
             }
-        };
-        loadData();
-    }, [userId, currentUser]);
+        } catch (err) {
+            console.error("Failed to load profile content", err);
+        }
+    };
 
-    return { user, videos, bookmarkedVideos, loading };
+    useEffect(() => {
+        let unsubscribeUser: (() => void) | undefined;
+
+        // Listen for user data real-time
+        const userRef = doc(db, 'users', userId);
+        unsubscribeUser = onSnapshot(userRef, (doc) => {
+            if (doc.exists()) {
+                setUser({ id: doc.id, ...doc.data() } as User);
+            } else {
+                setUser(null);
+            }
+            setLoading(false);
+        }, (error) => {
+            console.error("Error listening to user data:", error);
+            setLoading(false);
+        });
+
+        loadContent();
+
+        return () => {
+            if (unsubscribeUser) unsubscribeUser();
+        };
+    }, [userId, currentUser?.id]);
+
+    return { user, videos, bookmarkedVideos, loading, refreshProfile: loadContent };
 };
