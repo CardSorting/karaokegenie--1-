@@ -30,7 +30,7 @@ export const useCreationStudio = () => {
     const [parsedLyrics, setParsedLyrics] = useState<LyricLine[]>([]);
 
     // ENFORCE DURATION LIMITS
-    const maxDuration = tier === 'premium' ? 300 : tier === 'pro' ? 180 : 60;
+    const maxDuration = 500;
     const tierName = tier === 'premium' ? 'Superstar' : tier === 'pro' ? 'Artist' : 'Starter';
 
     useEffect(() => {

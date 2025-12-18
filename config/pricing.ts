@@ -12,7 +12,7 @@ export const PRICING_TIERS: PricingTier[] = [
         interval: 'month',
         features: [
             { text: '3 songs per day', included: true },
-            { text: '60-second duration limit', included: true },
+            { text: '500-second duration limit', included: true },
             { text: 'Standard audio quality', included: true },
             { text: 'Watermarked videos', included: true },
             { text: 'Public profile', included: true },
@@ -32,7 +32,7 @@ export const PRICING_TIERS: PricingTier[] = [
         popular: true,
         features: [
             { text: 'Unlimited song generation', included: true, highlight: true },
-            { text: 'Full song duration (3 mins)', included: true, highlight: true },
+            { text: '500-second duration limit', included: true, highlight: true },
             { text: 'High-quality audio (320kbps)', included: true },
             { text: 'No watermarks', included: true },
             { text: 'HD Video export (1080p)', included: true },
@@ -53,7 +53,7 @@ export const PRICING_TIERS: PricingTier[] = [
         savings: 'Save 22%',
         features: [
             { text: 'Everything in Artist', included: true, highlight: true },
-            { text: 'Extended duration (5 mins)', included: true, highlight: true },
+            { text: '500-second duration limit', included: true, highlight: true },
             { text: 'Lossless audio export (WAV)', included: true, highlight: true },
             { text: '4K Ultra-HD Video', included: true },
             { text: 'Commercial usage rights', included: true },

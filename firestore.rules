@@ -100,11 +100,8 @@ service cloud.firestore {
                     && isValidGenre(request.resource.data.genre)
                     && isValidTimestamp(request.resource.data.createdAt)
                     && (
-                      // Free Tier: Allow up to 3 songs per day (6 mins / 360 seconds duration limit)
-                      // Note: "3 songs" count limit is enforced via Application Logic / Generation Credit System
-                      request.resource.data.duration <= 360 || 
-                      // Paid Tier: No strict duration limit enforced here
-                      isProOrPremium()
+                      // Unified Duration Limit: 500 seconds for all tiers
+                      request.resource.data.duration <= 500
                     );
 
       // Update: Owner can update title/metadata
