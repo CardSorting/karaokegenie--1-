@@ -5,17 +5,18 @@ import * as uploadController from './controllers/uploadController';
 import * as videoController from './controllers/videoController';
 import * as videoDataController from './controllers/videoDataController';
 import * as userController from './controllers/userController';
-import * as jobController from './controllers/jobController';
 import { getFeed } from './controllers/feedController';
 import { generateImage } from './controllers/imageGenerationController';
 import { createCheckoutSession, getSubscriptionStatus, cancelSubscription, createPortalSession } from './controllers/paymentController';
 import { handleStripeWebhook } from './controllers/webhookController';
+import { getJobStatus } from './controllers/jobController';
 import { authenticate } from './middleware/authenticate';
 import { requestLogger } from './middleware/requestLogger';
 import { errorHandler } from './middleware/errorHandler';
+
 // Initialize Firebase
 import './firebase';
-import { requireCloudTaskAuth } from './middleware/cloudTaskAuthenticate';
+
 
 const app = express();
 
@@ -44,30 +45,18 @@ app.post('/createPortalSession', authenticate, createPortalSession);
 
 // 6. Video & Asset Routes (Authenticated)
 app.post('/generateImage', authenticate, generateImage);
-// Video creation flow
+
 // Video creation flow
 app.post('/get-upload-url', authenticate, uploadController.getUploadUrl);
 
-// Async Job Submission Routes
+// Async Job Submission Routes (Kept for legacy bookkeeping, orchestration removed)
 app.post('/jobs/video-assets', authenticate, assetController.submitVideoAssetsJob);
 app.post('/jobs/render-video', authenticate, videoController.submitVideoRenderJob);
-app.get('/jobs/:jobId', authenticate, jobController.getJobStatus);
-
-// Webhook for Modal Callbacks
-app.post('/webhooks/video-completed', videoController.handleVideoCompletion);
-
-// Worker Routes (Protected: Cloud Tasks Only)
-app.post('/worker/process-assets', requireCloudTaskAuth, assetController.processVideoAssetsJob);
-app.post('/worker/process-render', requireCloudTaskAuth, videoController.processVideoRenderJob);
-
-// Legacy/Compat Routes (Keep or redirect)
-
-// Legacy/Compat Routes (Keep or redirect)
-app.post('/generateVideoAssets', authenticate, assetController.generateVideoAssets); // Now wraps submit logic
-app.post('/renderVideo', authenticate, videoController.renderVideo); // Now wraps submit logic
-app.post('/createVideo', authenticate, videoDataController.createVideo);
+app.get('/jobs/:jobId', authenticate, getJobStatus);
 
 // 7. Data & Profile Routes (Authenticated)
+app.post('/createVideo', authenticate, videoDataController.createVideo);
+
 app.post('/updateProfile', authenticate, userController.updateProfile);
 app.post('/incrementViewCount', authenticate, videoDataController.incrementViewCount);
 app.post('/checkUsername', authenticate, userController.checkUsername);
@@ -88,3 +77,4 @@ app.listen(port, () => {
 });
 
 export default app;
+

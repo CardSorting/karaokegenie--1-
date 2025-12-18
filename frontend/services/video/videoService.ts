@@ -2,6 +2,8 @@ import { parseLrc } from '../../utils/lrcParser';
 import { logger } from '../../utils/observability';
 import { getApiUrl, getAuthHeaders } from '../../utils/api';
 import { Scene, LyricLine, ProcessingState, AspectRatio } from '../../types';
+import { generateLrcFromAudio, generateStoryboardFromAudio } from './geminiService';
+import { fileToBase64, extractBase64Data } from '../../utils/fileUtils';
 
 export interface VideoGenerationResult {
     audioUrl?: string; // Durable URL from backend
@@ -112,58 +114,37 @@ export const videoService = {
         aspectRatio: AspectRatio = '9:16',
         onProgress?: (status: Partial<ProcessingState>) => void
     ): Promise<VideoGenerationResult> {
-        const stopTimer = logger.startTimer('Video Asset Generation (Backend Async)');
-        logger.trackEvent('video_generation_started_async', { fileName: file.name, style, aspectRatio });
+        const stopTimer = logger.startTimer('Video Asset Generation (Frontend Gemini)');
+        logger.trackEvent('video_generation_started_frontend', { fileName: file.name, style, aspectRatio });
 
         try {
-            // Phase 1: Get Upload URL
-            onProgress?.({ status: 'loading', phase: 'uploading', message: 'Initiating upload...' });
+            // Phase 1: Upload File (Still needed for storage/background use)
+            onProgress?.({ status: 'loading', phase: 'uploading', message: 'Uploading audio file...' });
 
             const extension = file.name.split('.').pop() || 'mp3';
             const { url: uploadUrl, gcsPath } = await this.getUploadUrl(extension, file.type);
-
-            // Phase 2: Upload File
-            onProgress?.({ phase: 'uploading', message: 'Uploading audio file...' });
             await this.uploadFileToGCS(file, uploadUrl);
 
-            // Phase 3: Submit Job
-            onProgress?.({ phase: 'generating', message: 'Submitting generation job...' });
+            // Construct audio URL
+            const bucketName = import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'dreambeebee.firebasestorage.app';
+            const audioUrl = `https://storage.googleapis.com/${bucketName}/${gcsPath}`;
 
-            const submitUrl = getApiUrl('jobs/video-assets');
-            const headers = await getAuthHeaders();
+            // Phase 2: Convert to Base64 for Gemini
+            onProgress?.({ phase: 'generating', message: 'Preparing audio for AI...' });
+            const dataUrl = await fileToBase64(file);
+            const audioBase64 = extractBase64Data(dataUrl);
 
-            const response = await fetch(submitUrl, {
-                method: 'POST',
-                headers,
-                body: JSON.stringify({
-                    gcsPath,
-                    mimeType: file.type,
-                    style,
-                    aspectRatio
-                })
-            });
+            // Phase 3: Generate Lyrics
+            onProgress?.({ phase: 'generating', message: 'AI generating lyrics...' });
+            const lyrics = await generateLrcFromAudio(audioBase64, file.type);
 
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.error || `Server submission failed: ${response.statusText}`);
-            }
-
-            const { jobId } = await response.json();
-
-            // Phase 4: Poll for completion
-            onProgress?.({ phase: 'generating', message: 'AI generating lyrics and storyboard...' });
-
-            const result = await this.pollJob(jobId, (msg) => {
-                onProgress?.({ phase: 'generating', message: msg });
-            });
+            // Phase 4: Generate Storyboard
+            onProgress?.({ phase: 'generating', message: 'AI generating storyboard...' });
+            const rawScenes = await generateStoryboardFromAudio(audioBase64, file.type, style);
 
             // Phase 5: Finalizing
             onProgress?.({ phase: 'finalizing', message: 'Complete!' });
 
-            const { audioUrl, lyrics, scenes: rawScenes } = result;
-
-            // Client-side post-processing (parsing LRC if needed, though backend returns structured lyrics usually)
-            // Backend job result currently returns 'lyrics' which is the raw LRC string from processVideoAssetsJob
             const parsedLyrics = parseLrc(lyrics || "");
 
             const scenes: Scene[] = (rawScenes || []).map((s: any, i: number) => ({
@@ -178,14 +159,14 @@ export const videoService = {
             onProgress?.({ status: 'success', phase: 'finalizing', message: 'Complete!' });
 
             stopTimer();
-            logger.trackEvent('video_generation_completed_async', { sceneCount: scenes.length });
+            logger.trackEvent('video_generation_completed_frontend', { sceneCount: scenes.length });
 
             return { audioUrl, lrcContent: lyrics, parsedLyrics, scenes };
 
         } catch (error: any) {
             stopTimer();
             onProgress?.({ status: 'error', message: error.message || 'Generation failed' });
-            logger.trackError('Video Asset Generation Failed (Async)', { error: error.message });
+            logger.trackError('Video Asset Generation Failed (Frontend Gemini)', { error: error.message });
             throw error;
         }
     }

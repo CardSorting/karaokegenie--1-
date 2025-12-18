@@ -1,16 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
 import { Logger } from '../utils/observability';
 
-export interface ApiError extends Error {
-    statusCode?: number;
-    code?: string;
-}
-
 /**
  * Centralized error handler for Express.
  * Must be the last middleware added to the app.
  */
-export function errorHandler(err: ApiError, req: Request, res: Response, next: NextFunction) {
+export function errorHandler(
+    err: any,
+    req: Request,
+    res: Response,
+    next: NextFunction
+) {
     const statusCode = err.statusCode || 500;
     const requestId = res.locals.requestId || 'unknown';
 
@@ -26,3 +26,4 @@ export function errorHandler(err: ApiError, req: Request, res: Response, next: N
         requestId // Return requestId to client for support
     });
 }
+

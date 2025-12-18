@@ -20,21 +20,25 @@ export class CloudTaskService {
      * @param payload The JSON payload to send to the worker.
      */
     async enqueueTask(targetPath: string, payload: any): Promise<void> {
+        // If we're local and don't have Cloud Tasks set up, just trigger the worker directly (simulated async)
+        if (process.env.NODE_ENV === 'development' && !process.env.USE_CLOUD_TASKS) {
+            Logger.event('local_worker_bypass', { targetPath });
+            this.triggerLocalWorker(targetPath, payload);
+            return;
+        }
+
         if (!this.project) throw new Error('Project ID is missing');
 
         const parent = client.queuePath(this.project, this.location, this.queue);
 
-        // Construct the full URL for the worker.
-        // In Cloud Run, the worker is the same service, but we need its URL.
-        // Usually, we can use the service URL env var or a fixed base URL.
-        // For now, let's assume we pass the SERVICE_URL env var during deployment.
-        const serviceUrl = process.env.SERVICE_URL;
+        // Fallback to API_BASE_URL if SERVICE_URL is missing
+        const serviceUrl = process.env.SERVICE_URL || process.env.API_BASE_URL;
 
         if (!serviceUrl) {
-            throw new Error('SERVICE_URL env var is not set. Cannot enqueue task.');
+            throw new Error('Neither SERVICE_URL nor API_BASE_URL env var is set. Cannot enqueue task.');
         }
 
-        const url = `${serviceUrl}${targetPath}`;
+        const url = `${serviceUrl.replace(/\/$/, '')}${targetPath}`;
 
         const task = {
             httpRequest: {
@@ -44,10 +48,9 @@ export class CloudTaskService {
                     'Content-Type': 'application/json',
                 },
                 body: Buffer.from(JSON.stringify(payload)).toString('base64'),
-                // OIDC Token for authentication
                 oidcToken: {
                     serviceAccountEmail: process.env.SERVICE_ACCOUNT_EMAIL ||
-                        `${this.project}@appspot.gserviceaccount.com`, // Fallback for GAE/Cloud Run
+                        `${this.project}@appspot.gserviceaccount.com`,
                 }
             },
         };
@@ -57,8 +60,29 @@ export class CloudTaskService {
             Logger.event('cloud_task_enqueued', { name: response.name, target: url });
         } catch (error: any) {
             Logger.error('Failed to enqueue Cloud Task', error);
-            throw error;
+            // In case of failure (e.g. auth), fallback to local trigger if possible
+            this.triggerLocalWorker(targetPath, payload);
         }
+    }
+
+    /**
+     * Helper to trigger worker locally without waiting (fire and forget)
+     */
+    private triggerLocalWorker(targetPath: string, payload: any) {
+        const baseUrl = process.env.API_BASE_URL || 'http://localhost:8080';
+        const url = `${baseUrl.replace(/\/$/, '')}${targetPath}`;
+
+        // Fire and forget fetch
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${process.env.WEBHOOK_SECRET || 'dev-secret'}` // Minimal auth for bypass
+            },
+            body: JSON.stringify(payload)
+        }).catch(err => {
+            Logger.error('Local worker trigger failed', err);
+        });
     }
 }
 
