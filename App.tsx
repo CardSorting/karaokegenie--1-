@@ -158,6 +158,7 @@ const AppContent: React.FC = () => {
                     <div className="h-full w-full animate-slide-up">
                         <DiscoveryPage
                             onVideoClick={handleDiscoveryVideoClick}
+                            onUserClick={handleUserClick}
                         />
                     </div>
                 )}

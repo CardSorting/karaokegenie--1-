@@ -94,23 +94,6 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) =
             {/* Interaction Layer (Vertical Sidebar) */}
             <div className="absolute right-6 bottom-32 flex flex-col gap-8 items-center z-20">
                 {/* User Profile Hook */}
-                <div
-                    className="group cursor-pointer mb-2"
-                    onClick={() => onUserClick(video.userId)}
-                >
-                    <div className="w-14 h-14 rounded-2xl glass border-2 border-white/20 p-0.5 overflow-hidden group-hover:scale-110 transition-transform duration-500 group-hover:border-indigo-500 shadow-2xl">
-                        {video.user.avatarUrl ? (
-                            <img src={video.user.avatarUrl} alt="" className="w-full h-full rounded-xl object-cover" />
-                        ) : (
-                            <div className="w-full h-full bg-slate-800 flex items-center justify-center rounded-xl">
-                                <UserIcon className="w-6 h-6 text-white" />
-                            </div>
-                        )}
-                    </div>
-                    <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-indigo-500 rounded-full p-1 shadow-lg shadow-indigo-500/50">
-                        <PlusSquare className="w-3 h-3 text-white fill-white" />
-                    </div>
-                </div>
 
                 {/* Save Action */}
                 <button
@@ -156,7 +139,10 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, isActive, onUserClick }) =
                                 {formatViewCount(video.viewCount + (hasCountedView ? 1 : 0))}
                             </span>
                         </div>
-                        <p className="text-xs font-bold text-white/40 uppercase tracking-widest">
+                        <p
+                            className="text-xs font-bold text-white/40 hover:text-white cursor-pointer transition-colors uppercase tracking-widest"
+                            onClick={() => onUserClick(video.userId)}
+                        >
                             BY @{video.user.username}
                         </p>
                     </div>

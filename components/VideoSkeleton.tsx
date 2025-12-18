@@ -24,7 +24,6 @@ const VideoSkeleton: React.FC = () => {
             {/* Bottom Info Placeholder */}
             <div className="space-y-4 relative z-10 w-full max-w-[80%]">
                 <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-full skeleton opacity-40 border-2 border-white/10" />
                     <div className="space-y-2">
                         <div className="h-3 w-24 skeleton rounded-full opacity-50" />
                         <div className="h-3 w-16 skeleton rounded-full opacity-30" />

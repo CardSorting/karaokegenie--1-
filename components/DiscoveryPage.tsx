@@ -5,9 +5,10 @@ import { GENRES, getVideos } from '../services/dataService';
 
 interface DiscoveryPageProps {
     onVideoClick: (video: KaraokeVideo) => void;
+    onUserClick: (userId: string) => void;
 }
 
-const DiscoveryPage: React.FC<DiscoveryPageProps> = ({ onVideoClick }) => {
+const DiscoveryPage: React.FC<DiscoveryPageProps> = ({ onVideoClick, onUserClick }) => {
     const [categories, setCategories] = React.useState<{ name: string; videos: KaraokeVideo[] }[]>([]);
 
     React.useEffect(() => {
@@ -89,8 +90,15 @@ const DiscoveryPage: React.FC<DiscoveryPageProps> = ({ onVideoClick }) => {
                                             {video.title}
                                         </h3>
                                         <div className="flex items-center gap-2">
-                                            <div className="w-4 h-4 rounded-full bg-slate-800 border border-white/5" />
-                                            <p className="text-[10px] font-bold text-slate-500 uppercase">@{video.user.username}</p>
+                                            <p
+                                                className="text-[10px] font-bold text-slate-500 hover:text-indigo-400 cursor-pointer transition-colors uppercase"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    onUserClick(video.userId);
+                                                }}
+                                            >
+                                                @{video.user.username}
+                                            </p>
                                         </div>
                                     </div>
                                 </div>

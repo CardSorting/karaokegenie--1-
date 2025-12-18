@@ -59,7 +59,8 @@ service cloud.firestore {
     match /users/{userId} {
       // Read access: Authenticated users can view other profiles
       // Best practice: Move sensitive fields like stripeCustomerId to a private subcollection
-      allow read: if isAuthenticated();
+      // Read access: Publicly readable for profiles and feed
+      allow read: if true;
 
       // Create: User can create their own profile on signup
       allow create: if isOwner(userId) 

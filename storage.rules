@@ -29,7 +29,8 @@ service firebase.storage {
 
     // User content paths
     match /users/{userId}/{allPaths=**} {
-      allow read, write: if isOwner(userId);
+      allow read: if true;
+      allow write: if isOwner(userId);
     }
   }
 }
