@@ -54,10 +54,4 @@ export const renderKaraokeVideoServerSide = async (
     }
 };
 
-/**
- * Legacy/Client-side renderer (Deprecated)
- * Can be re-enabled if client-side fallback is needed.
- */
-export const renderKaraokeVideoToMp4 = async (): Promise<Blob> => {
-    throw new Error("Client-side rendering is deprecated. Use server-side rendering.");
-};
+

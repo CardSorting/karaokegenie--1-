@@ -1,6 +1,6 @@
 import React, { useEffect, useCallback } from 'react';
 import { Scene, AspectRatio } from '../types';
-import { generateBackgroundImage } from '../services/ai/geminiService';
+import { generateImage } from '../services/ai/imageGenerationService';
 import { logger } from '../utils/observability';
 
 interface ImageQueueProps {
@@ -40,7 +40,7 @@ export const useImageQueue = ({ scenes, setScenes, aspectRatio, maxConcurrent = 
                 logger.trackEvent('image_generation_started', { sceneId: scene.id, prompt: scene.prompt });
 
                 try {
-                    const imageUrl = await generateBackgroundImage(scene.prompt, aspectRatio);
+                    const imageUrl = await generateImage(scene.prompt, aspectRatio);
                     setScenes(prev => {
                         const next = [...prev];
                         next[index] = { ...scene, imageUrl, status: 'completed' };

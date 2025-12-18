@@ -4,7 +4,7 @@ import { getApiUrl, getAuthHeaders } from '../../utils/api';
  * Generates an image by calling the Cloud Run backend, which proxies the Modal ComfyUI API.
  * The backend handles queuing and polling, making this a single long-running request.
  */
-export const generateImageWithModal = async (prompt: string, aspectRatio: string): Promise<string> => {
+export const generateImage = async (prompt: string, aspectRatio: string): Promise<string> => {
     console.log("Requesting image generation from backend...");
 
     try {
