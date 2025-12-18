@@ -2,8 +2,8 @@ import express from 'express';
 import * as admin from 'firebase-admin';
 import Stripe from 'stripe';
 import cors from 'cors';
-import { GoogleGenAI, Type } from '@google/genai';
 import { renderVideo } from './controllers/videoController';
+import { generateVideoAssets } from './controllers/assetController';
 
 // Initialize App
 const app = express();
@@ -697,128 +697,7 @@ app.get('/image-output/:filename', async (req, res) => {
     }
 });
 
-// --- Gemini Video Asset Generation ---
-
-const STYLES_CONFIG: Record<string, string> = {
-    "MEOWACC": "MEOWACC style: playful, kawaii-tech visual language blending pastel Y2K internet aesthetics with cozy cat-themed charm. Early-2000s web culture reborn through soft gradients, bubbly shapes, expressive neko energy. Cute but not childish, nostalgic but digitally clean, whimsical and warm. Pastel palettes (pinks, blues, lavenders, creams), rounded shapes, soft glow, sparkles, and stickers. Cat motifs (ears, paws, whiskers, beans) as recurring visual accents. Comfort meets creativity, avoid harsh contrast or corporate minimalism. Soft, approachable, gentle visual humor, internet-native, and cat-adjacent.",
-};
-
-const PROMPTS = {
-    LYRICS_TRANSCRIPTION: `Listen to this audio. Transcribe the lyrics and format them as a standard LRC file. 
-Timestamps must be extremely accurate to the vocals [mm:ss.xx]. 
-Return ONLY the LRC content, no code blocks, no markdown formatting.`,
-
-    STORYBOARD_SYSTEM: `You are a cinematic director for a music video. Your goal is to visualize music with distinct, high-quality artistic scenes.`,
-
-    STORYBOARD_USER: (style: string, styleDescription: string) => `
-Listen to this song. Break it down into 8 to 12 distinct musical sections (e.g., Intro, Verse 1, Chorus, Bridge, Outro) based on mood/tempo changes. 
-
-For each section, provide:
-1. 'time': Start time in seconds (number).
-2. 'description': Name of section (string).
-3. 'prompt': A highly descriptive, artistic visual prompt for an image generator that captures the mood of this specific section.
-
-GUIDELINES:
-- VISUAL STYLE: ${styleDescription || style}. 8k resolution, high fidelity.
-- CAMERA WORK: Vary camera angles significantly between sections. Use keywords like "Wide establishing shot", "Extreme close-up", "Dutch angle", "Overhead drone shot", "Low angle looking up".
-- PROGRESSION: The visual intensity should match the song's energy.
-- THEME: Maintain a cohesive narrative theme but change the perspective and environment dynamics.
-
-Return raw JSON.`,
-};
-
-const STORYBOARD_SCHEMA = {
-    type: Type.ARRAY,
-    items: {
-        type: Type.OBJECT,
-        properties: {
-            time: { type: Type.NUMBER },
-            description: { type: Type.STRING },
-            prompt: { type: Type.STRING }
-        }
-    }
-};
-
-app.post('/generateVideoAssets', authenticate, async (req, res) => {
-    const { audioBase64, mimeType, style } = req.body;
-    const authenticatedUser = (req as any).user;
-
-    // Molecular Observability: Track request start
-    const requestId = `req_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-    console.log(JSON.stringify({ event: 'video_assets_request_started', requestId, userId: authenticatedUser.uid, style }));
-
-    if (!audioBase64 || !mimeType) {
-        res.status(400).json({ error: 'Missing audio data' });
-        return;
-    }
-
-    const apiKey = process.env.GOOGLE_GENAI_API_KEY || process.env.API_KEY;
-    if (!apiKey) {
-        console.error('GOOGLE_GENAI_API_KEY is not set');
-        res.status(500).json({ error: 'Server configuration error' });
-        return;
-    }
-
-    try {
-        const client = new GoogleGenAI({ apiKey });
-
-        // Parallel execution for atomic efficiency
-        const lyricsTask = client.models.generateContent({
-            model: 'gemini-2.0-flash', // Updated to latest efficient model
-            contents: {
-                parts: [
-                    { text: PROMPTS.LYRICS_TRANSCRIPTION },
-                    { inlineData: { mimeType: mimeType, data: audioBase64 } }
-                ]
-            },
-        }).then(res => {
-            console.log(JSON.stringify({ event: 'lyrics_generated', requestId }));
-            const text = res.text || "";
-            return text.replace(/```lrc/g, '').replace(/```/g, '').trim();
-        });
-
-        const storyboardTask = client.models.generateContent({
-            model: 'gemini-2.0-flash',
-            contents: {
-                parts: [
-                    { text: PROMPTS.STORYBOARD_USER(style || 'Cinematic', STYLES_CONFIG[style || ''] || '') },
-                    { inlineData: { mimeType: mimeType, data: audioBase64 } }
-                ]
-            },
-            config: {
-                systemInstruction: PROMPTS.STORYBOARD_SYSTEM,
-                responseMimeType: "application/json",
-                responseSchema: STORYBOARD_SCHEMA
-            }
-        }).then(res => {
-            console.log(JSON.stringify({ event: 'storyboard_generated', requestId }));
-            try {
-                return JSON.parse(res.text || "[]");
-            } catch (e) {
-                console.error('Failed to parse storyboard JSON', e);
-                return [];
-            }
-        });
-
-        const [lrcContent, scenes] = await Promise.all([lyricsTask, storyboardTask]);
-
-        // Molecular Observability: Track completion
-        console.log(JSON.stringify({
-            event: 'video_assets_request_completed',
-            requestId,
-            lrcLength: lrcContent.length,
-            sceneCount: scenes.length
-        }));
-
-        res.status(200).json({ lrcContent, scenes });
-        return;
-
-    } catch (error: any) {
-        console.error('Error generating video assets:', error);
-        console.log(JSON.stringify({ event: 'video_assets_failed', requestId, error: error.message }));
-        res.status(500).json({ error: error.message || 'Failed to generate assets' });
-    }
-});
+app.post('/generateVideoAssets', authenticate, generateVideoAssets);
 
 // --- Server-Side Video Rendering ---
 
