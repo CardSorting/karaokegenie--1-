@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { LyricLine, RecorderState, Scene, AppStep, ProcessingState, AspectRatio } from '../types';
+import { LyricLine, Scene, AppStep, ProcessingState, AspectRatio } from '../types';
 import { parseLrc } from '../utils/lrcParser';
 import { fileToBase64, extractBase64Data } from '../utils/fileUtils';
 import { useVideoGeneration } from './useVideoGeneration';

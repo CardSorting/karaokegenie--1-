@@ -25,12 +25,7 @@ export interface ProcessingState {
   message: string;
 }
 
-export enum RecorderState {
-  IDLE = 'IDLE',
-  RECORDING = 'RECORDING',
-  PROCESSING = 'PROCESSING',
-  COMPLETED = 'COMPLETED',
-}
+
 
 export interface VisualizerState {
   lyrics: LyricLine[];
