@@ -2,7 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import { LyricLine, RecorderState, Scene, AppStep, ProcessingState, AspectRatio } from '../types';
 import { parseLrc } from '../utils/lrcParser';
 import { fileToBase64, extractBase64Data } from '../utils/fileUtils';
-import { generateBackgroundImage, generateLrcFromAudio, generateStoryboardFromAudio } from '../services/geminiService';
+import { generateBackgroundImage } from '../services/geminiService';
+import { videoService } from '../services/videoService';
 import { useAudioPlayer } from './useAudioPlayer';
 import { useSubscription } from './useSubscription';
 import { PRICING_TIERS } from '../config/pricing';
@@ -57,53 +58,20 @@ export const useCreationStudio = () => {
         setCurrentStep('processing');
 
         try {
-            await startProcessing(file);
+            setProcessingStatus({ lyrics: 'loading', storyboard: 'loading' });
+
+            const result = await videoService.generateAssets(file, selectedStyle);
+
+            setLrcContent(result.lrcContent);
+            setParsedLyrics(result.parsedLyrics);
+            setScenes(result.scenes);
+
+            setProcessingStatus({ lyrics: 'success', storyboard: 'success' });
+            setTimeout(() => setCurrentStep('studio'), 800);
         } catch (err: any) {
             setErrorMsg(err.message);
             setProcessingStatus({ lyrics: 'error', storyboard: 'error' });
             setCurrentStep('upload');
-        }
-    };
-
-    const startProcessing = async (file: File) => {
-        // We'll check duration once the audio element loads in handleMetadata
-        // but we can do a quick check here if we want.
-        // For now, let's proceed to metadata loading.
-
-        const base64Data = extractBase64Data(await fileToBase64(file));
-
-        setProcessingStatus({ lyrics: 'loading', storyboard: 'loading' });
-
-        const [lyricsRes, storyboardRes] = await Promise.allSettled([
-            generateLrcFromAudio(base64Data, file.type),
-            generateStoryboardFromAudio(base64Data, file.type, selectedStyle)
-        ]);
-
-        if (lyricsRes.status === 'fulfilled') {
-            setLrcContent(lyricsRes.value);
-            setParsedLyrics(parseLrc(lyricsRes.value)); // Sync parsing
-            setProcessingStatus(p => ({ ...p, lyrics: 'success' }));
-        } else {
-            setLrcContent("[00:00.00] (Generation failed)");
-            setProcessingStatus(p => ({ ...p, lyrics: 'error' }));
-        }
-
-        if (storyboardRes.status === 'fulfilled') {
-            const raw = storyboardRes.value;
-            const validScenes = (Array.isArray(raw) && raw.length) ? raw : [{ time: 0, description: "Start", prompt: `Abstract ${selectedStyle}` }];
-
-            setScenes(validScenes.map((s: any, i: number) => ({
-                id: `scene-${i}`,
-                time: s.time || (i * 15),
-                description: s.description || `Scene ${i + 1}`,
-                prompt: s.prompt || "Abstract",
-                imageUrl: null,
-                status: 'pending'
-            })));
-            setProcessingStatus(p => ({ ...p, storyboard: 'success' }));
-            setTimeout(() => setCurrentStep('studio'), 800);
-        } else {
-            throw new Error("Storyboard generation failed");
         }
     };
 
