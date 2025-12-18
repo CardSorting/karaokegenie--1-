@@ -29,7 +29,8 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, video }) => {
         duration,
         seek,
         togglePlay,
-        setPlaying
+        setPlaying,
+        audioContext
     } = useAudioPlayer();
 
     const { publishState, progress, errorMsg, publish, cancel } = useVideoPublish({
@@ -41,13 +42,23 @@ const CreateStudio: React.FC<CreateStudioProps> = ({ onBack, video }) => {
 
     const handlePublish = async () => {
         if (!video) return;
+
+        const canvas = visualizerRef.current?.getCanvas();
+        if (!canvas || !audioRef.current) {
+            console.error("Missing canvas or audio for recording");
+            return;
+        }
+
         setPlaying(false);
         await publish(
             video.audioUrl,
             video.title,
             video.lyrics,
             video.scenes,
-            duration || video.duration
+            duration || video.duration,
+            canvas,
+            audioRef.current,
+            audioContext || null
         );
     };
 

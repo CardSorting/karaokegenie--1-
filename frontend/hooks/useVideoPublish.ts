@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { KaraokeVideo, User, LyricLine, Scene } from '../types';
-import { renderKaraokeVideoServerSide } from '../services/video/videoExportService';
-import { uploadImageFromUrl } from '../services/storage/storageService';
+import { recordVideoClientSide } from '../services/video/videoExportService';
+import { uploadVideo } from '../services/storage/storageService';
 import { addVideo } from '../services/data/dataService';
 
 export type PublishState = 'idle' | 'rendering' | 'uploading' | 'publishing' | 'done' | 'error';
@@ -32,7 +32,10 @@ export const useVideoPublish = ({ currentUser, onSuccess }: UseVideoPublishProps
         title: string,
         lyrics: LyricLine[],
         scenes: Scene[],
-        duration: number
+        duration: number,
+        canvas: HTMLCanvasElement,
+        audioElement: HTMLAudioElement,
+        audioContext: AudioContext | null
     ) => {
         setPublishState('rendering');
         setProgress(0);
@@ -56,22 +59,32 @@ export const useVideoPublish = ({ currentUser, onSuccess }: UseVideoPublishProps
                 genre: 'Pop'
             };
 
-            // Step 2: Render video (SERVER-SIDE)
-            const videoUrl = await renderKaraokeVideoServerSide(
-                tempVideo,
+            // Step 2: Render video (CLIENT-SIDE)
+            const videoBlob = await recordVideoClientSide(
+                canvas,
+                audioElement,
+                audioContext,
                 (percent) => {
-                    setProgress(percent * 0.9); // Render is 90% of the wait time
-                },
-                30,
-                currentUser.subscriptionTier === 'premium' ? '1080p' : '720p'
+                    setProgress(percent * 0.9); // Recording is 90% of the wait time
+                }
             );
 
             if (abortControllerRef.current?.signal.aborted) {
                 return;
             }
 
-            setProgress(95);
+            setProgress(92);
             setPublishState('uploading');
+
+            // Step 3: Upload the recorded video
+            const videoUrl = await uploadVideo(videoBlob, currentUser.id, title);
+
+            if (abortControllerRef.current?.signal.aborted) {
+                return;
+            }
+
+            setProgress(95);
+            setPublishState('publishing');
 
             // Step 3: Set thumbnail (first scene image)
             const thumbnailUrl = (scenes.length > 0 && scenes[0].imageUrl) ? scenes[0].imageUrl : null;

@@ -1,15 +1,12 @@
 import express from 'express';
 import cors from 'cors';
-import * as assetController from './controllers/assetController';
 import * as uploadController from './controllers/uploadController';
-import * as videoController from './controllers/videoController';
 import * as videoDataController from './controllers/videoDataController';
 import * as userController from './controllers/userController';
 import { getFeed } from './controllers/feedController';
 import { generateImage } from './controllers/imageGenerationController';
 import { createCheckoutSession, getSubscriptionStatus, cancelSubscription, createPortalSession } from './controllers/paymentController';
 import { handleStripeWebhook } from './controllers/webhookController';
-import { getJobStatus } from './controllers/jobController';
 import { authenticate } from './middleware/authenticate';
 import { requestLogger } from './middleware/requestLogger';
 import { errorHandler } from './middleware/errorHandler';
@@ -48,11 +45,6 @@ app.post('/generateImage', authenticate, generateImage);
 
 // Video creation flow
 app.post('/get-upload-url', authenticate, uploadController.getUploadUrl);
-
-// Async Job Submission Routes (Kept for legacy bookkeeping, orchestration removed)
-app.post('/jobs/video-assets', authenticate, assetController.submitVideoAssetsJob);
-app.post('/jobs/render-video', authenticate, videoController.submitVideoRenderJob);
-app.get('/jobs/:jobId', authenticate, getJobStatus);
 
 // 7. Data & Profile Routes (Authenticated)
 app.post('/createVideo', authenticate, videoDataController.createVideo);
