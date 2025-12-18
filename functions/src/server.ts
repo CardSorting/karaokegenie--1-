@@ -5,7 +5,7 @@ import { generateVideoAssets } from './controllers/assetController';
 import { createVideo, updateProfile, incrementViewCount, checkUsername } from './controllers/dataController';
 import { getFeed } from './controllers/feedController';
 import { generateImage } from './controllers/imageGenerationController';
-import * as paymentController from './controllers/paymentController';
+import { createCheckoutSession, getSubscriptionStatus, cancelSubscription, createPortalSession } from './controllers/paymentController';
 import { handleStripeWebhook } from './controllers/webhookController';
 import { authenticate } from './middleware/authenticate';
 import { requestLogger } from './middleware/requestLogger';
@@ -33,10 +33,10 @@ app.post('/stripeWebhook', express.raw({ type: 'application/json' }), handleStri
 app.use(express.json({ limit: '50mb' }));
 
 // 5. Payment Routes (Authenticated)
-app.post('/createCheckoutSession', authenticate, paymentController.createCheckoutSession);
-app.get('/getSubscriptionStatus', authenticate, paymentController.getSubscriptionStatus);
-app.post('/cancelSubscription', authenticate, paymentController.cancelSubscription);
-app.post('/createPortalSession', authenticate, paymentController.createPortalSession);
+app.post('/createCheckoutSession', authenticate, createCheckoutSession);
+app.get('/getSubscriptionStatus', authenticate, getSubscriptionStatus);
+app.post('/cancelSubscription', authenticate, cancelSubscription);
+app.post('/createPortalSession', authenticate, createPortalSession);
 
 // 6. Video & Asset Routes (Authenticated)
 app.post('/generateImage', authenticate, generateImage);
