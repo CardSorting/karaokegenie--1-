@@ -1,12 +1,10 @@
 import { LyricLine, Scene } from '../types';
-import {
-  ImageCache,
-  ParticleSystem,
-  AudioAnalyzer,
-  SceneRenderer,
-  LyricsRenderer,
-  WatermarkRenderer
-} from './visualizer';
+import { ImageCache } from './visualizer/ImageCache';
+import { ParticleSystem } from './visualizer/ParticleSystem';
+import { AudioAnalyzer } from './visualizer/AudioAnalyzer';
+import { SceneRenderer } from './visualizer/SceneRenderer';
+import { LyricsRenderer } from './visualizer/LyricsRenderer';
+import { WatermarkRenderer } from './visualizer/WatermarkRenderer';
 
 /**
  * Main visualizer renderer that composes modular sub-renderers.
