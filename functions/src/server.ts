@@ -4,6 +4,7 @@ import Stripe from 'stripe';
 import cors from 'cors';
 import { renderVideo } from './controllers/videoController';
 import { generateVideoAssets } from './controllers/assetController';
+import { createVideo, updateProfile } from './controllers/dataController';
 
 // Initialize App
 const app = express();
@@ -702,6 +703,10 @@ app.post('/generateVideoAssets', authenticate, generateVideoAssets);
 // --- Server-Side Video Rendering ---
 
 app.post('/renderVideo', authenticate, renderVideo);
+
+// --- Secure Data Operations ---
+app.post('/createVideo', authenticate, createVideo);
+app.post('/updateProfile', authenticate, updateProfile);
 
 
 // Update /generateImage to save to storage if we were to improve that too (user asked for media rendering improvement)

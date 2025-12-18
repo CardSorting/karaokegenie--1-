@@ -16,6 +16,7 @@ import {
     startAfter
 } from 'firebase/firestore';
 import { User, KaraokeVideo } from '../../types';
+import { getApiUrl, getAuthHeaders } from '../../utils/api';
 
 export const GENRES = ['All', 'Pop', 'Rock', 'R&B', 'Jazz', 'Electronic'];
 
@@ -145,19 +146,22 @@ export const checkDailyUploadLimit = async (userId: string): Promise<boolean> =>
 // Add a new video
 export const addVideo = async (video: Omit<KaraokeVideo, 'id' | 'viewCount' | 'createdAt'>): Promise<KaraokeVideo> => {
     try {
-        // Enforce Daily Limit
-        const canUpload = await checkDailyUploadLimit(video.userId);
-        if (!canUpload) {
-            throw new Error("You have reached your daily limit of 3 songs. Come back tomorrow for more, or upgrade to Pro for unlimited uploads!");
+        const apiUrl = getApiUrl('createVideo');
+        const headers = await getAuthHeaders();
+
+        const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(video)
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.error || `Failed to create video: ${response.status}`);
         }
 
-        const newVideoData = {
-            ...video,
-            viewCount: 0,
-            createdAt: Date.now(),
-        };
-        const docRef = await addDoc(collection(db, VIDEOS_COLLECTION), newVideoData);
-        return { id: docRef.id, ...newVideoData } as KaraokeVideo;
+        const newVideo = await response.json();
+        return newVideo as KaraokeVideo;
     } catch (error) {
         console.error("Error adding video: ", error);
         throw error;
@@ -262,31 +266,19 @@ export const isUsernameAvailable = async (username: string, excludeUserId?: stri
 // Update user profile
 export const updateUserProfile = async (userId: string, data: Partial<User>): Promise<void> => {
     try {
-        const userRef = doc(db, USERS_COLLECTION, userId);
+        const apiUrl = getApiUrl('updateProfile');
+        const headers = await getAuthHeaders();
 
-        // Basic backend-side sanitization
-        const sanitizedData = { ...data };
-        if (sanitizedData.displayName) sanitizedData.displayName = sanitizedData.displayName.trim();
+        const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(data) // Backend handles sanitization and validation
+        });
 
-        if (sanitizedData.username) {
-            const cleanUsername = sanitizedData.username.trim().toLowerCase();
-
-            // Re-validate on backend
-            if (RESERVED_USERNAMES.includes(cleanUsername)) {
-                throw new Error('This username is reserved and cannot be used.');
-            }
-
-            const available = await isUsernameAvailable(cleanUsername, userId);
-            if (!available) {
-                throw new Error('This username is already taken.');
-            }
-
-            sanitizedData.username = cleanUsername;
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.error || `Failed to update profile: ${response.status}`);
         }
-
-        if (sanitizedData.bio) sanitizedData.bio = sanitizedData.bio.trim();
-
-        await updateDoc(userRef, sanitizedData as any);
     } catch (error) {
         console.error("Error updating user profile: ", error);
         throw error;
