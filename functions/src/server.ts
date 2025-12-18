@@ -500,45 +500,6 @@ app.post('/createPortalSession', authenticate, async (req, res) => {
 // --- Image Generation ---
 app.post('/generateImage', authenticate, generateImage);
 
-// Legacy image proxy (for old images before GCS migration)
-const MODAL_API_URL = process.env.MODAL_API_URL || 'https://cardsorting--comfyui-api-v4-web.modal.run';
-
-// Proxy Image Output Endpoint
-app.get('/image-output/:filename', async (req, res) => {
-    try {
-        const { filename } = req.params;
-        const imageUrl = `${MODAL_API_URL}/outputs/${filename}`;
-
-        const imageResponse = await fetch(imageUrl);
-        if (!imageResponse.ok) {
-            return res.status(imageResponse.status).send('Failed to fetch image from Modal');
-        }
-
-        // Forward headers
-        const contentType = imageResponse.headers.get('content-type');
-        if (contentType) res.setHeader('Content-Type', contentType);
-
-        const cacheControl = imageResponse.headers.get('cache-control');
-        if (cacheControl) res.setHeader('Cache-Control', cacheControl);
-
-        // Stream the response
-        if (imageResponse.body) {
-            const reader = (imageResponse.body as any).getReader();
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                res.write(value);
-            }
-        }
-        res.end();
-        return;
-    } catch (error: any) {
-        console.error('Error proxying image:', error);
-        res.status(500).send('Internal server error');
-        return;
-    }
-});
-
 app.post('/generateVideoAssets', authenticate, generateVideoAssets);
 
 // --- Server-Side Video Rendering ---

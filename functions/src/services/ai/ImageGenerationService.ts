@@ -1,9 +1,7 @@
+import Replicate from 'replicate';
 import { gcsService } from '../storage/gcsService';
-import { createImageWorkflow, getImageDimensions } from './ModalWorkflowBuilder';
 
-const MODAL_API_URL = process.env.MODAL_API_URL || 'https://cardsorting--comfyui-api-v4-web.modal.run';
-const MAX_POLL_ATTEMPTS = 60;
-const POLL_INTERVAL_MS = 5000;
+const REPLICATE_MODEL = 'prunaai/z-image-turbo';
 
 export interface ImageGenerationRequest {
     prompt: string;
@@ -17,10 +15,32 @@ export interface ImageGenerationResult {
 }
 
 /**
- * Service for generating images via Modal ComfyUI API.
- * Handles queueing, polling, downloading, and uploading to GCS.
+ * Get image dimensions for a given aspect ratio.
+ */
+function getImageDimensions(aspectRatio: string): { width: number; height: number } {
+    switch (aspectRatio) {
+        case '9:16':
+            return { width: 768, height: 1344 };
+        case '16:9':
+            return { width: 1344, height: 768 };
+        default:
+            return { width: 1024, height: 1024 };
+    }
+}
+
+/**
+ * Service for generating images via Replicate z-image-turbo API.
+ * Handles image generation, downloading, and uploading to GCS.
  */
 export class ImageGenerationService {
+    private replicate: Replicate;
+
+    constructor() {
+        this.replicate = new Replicate({
+            auth: process.env.REPLICATE_API_TOKEN,
+        });
+    }
+
     /**
      * Generate an image and upload it to GCS.
      * @returns URL of the uploaded image in GCS
@@ -29,83 +49,52 @@ export class ImageGenerationService {
         const { prompt, aspectRatio, userId } = request;
         const { width, height } = getImageDimensions(aspectRatio);
 
-        // 1. Queue to Modal
-        const promptId = await this.queueWorkflow(prompt, width, height);
+        console.log(`[ImageGenerationService] Generating image with Replicate z-image-turbo`);
+        console.log(`[ImageGenerationService] Prompt: ${prompt.substring(0, 100)}...`);
+        console.log(`[ImageGenerationService] Dimensions: ${width}x${height}`);
 
-        // 2. Poll for completion
-        const modalFilename = await this.pollForCompletion(promptId);
-
-        // 3. Download and upload to GCS
-        const result = await this.downloadAndUpload(modalFilename, userId);
-
-        console.log(`[ImageGenerationService] Generation complete: ${result.imageUrl}`);
-        return result;
-    }
-
-    /**
-     * Queue a workflow to Modal API.
-     * @returns The prompt ID for polling
-     */
-    private async queueWorkflow(prompt: string, width: number, height: number): Promise<string> {
-        const workflow = createImageWorkflow({ prompt, width, height });
-
-        const response = await fetch(`${MODAL_API_URL}/prompt`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prompt: workflow })
-        });
-
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Failed to queue to Modal: ${errorText}`);
-        }
-
-        const { prompt_id } = await response.json() as { prompt_id: string };
-        return prompt_id;
-    }
-
-    /**
-     * Poll Modal API until the image is ready.
-     * @returns The filename of the generated image
-     */
-    private async pollForCompletion(promptId: string): Promise<string> {
-        let attempts = 0;
-
-        while (attempts < MAX_POLL_ATTEMPTS) {
-            attempts++;
-
-            const response = await fetch(`${MODAL_API_URL}/history/${promptId}`);
-            if (!response.ok) {
-                console.error(`[ImageGenerationService] Poll attempt ${attempts} failed`);
-                await this.sleep(POLL_INTERVAL_MS);
-                continue;
-            }
-
-            const history = await response.json() as any;
-            if (history[promptId]) {
-                const outputs = history[promptId].outputs;
-                for (const nodeId in outputs) {
-                    if (outputs[nodeId].images?.length > 0) {
-                        return outputs[nodeId].images[0].filename;
-                    }
+        try {
+            // Run the model - Replicate handles polling internally
+            const output = await this.replicate.run(REPLICATE_MODEL, {
+                input: {
+                    prompt,
+                    width,
+                    height,
+                    num_inference_steps: 4, // z-image-turbo is fast, 4 steps is recommended
+                    guidance_scale: 0, // CFG-free for turbo model
+                    negative_prompt: 'low quality, blurry, distorted, low resolution',
                 }
+            }) as string | string[];
+
+            // Output is usually a URL or array of URLs
+            const imageUrl = Array.isArray(output) ? output[0] : output;
+
+            if (!imageUrl || typeof imageUrl !== 'string') {
+                throw new Error('No image URL returned from Replicate');
             }
 
-            await this.sleep(POLL_INTERVAL_MS);
-        }
+            console.log(`[ImageGenerationService] Replicate returned: ${imageUrl}`);
 
-        throw new Error('Image generation timed out');
+            // Download and upload to GCS for permanent storage
+            const result = await this.downloadAndUpload(imageUrl, userId);
+
+            console.log(`[ImageGenerationService] Generation complete: ${result.imageUrl}`);
+            return result;
+
+        } catch (error: any) {
+            console.error('[ImageGenerationService] Generation failed:', error);
+            throw new Error(`Image generation failed: ${error.message}`);
+        }
     }
 
     /**
-     * Download image from Modal and upload to GCS.
+     * Download image from Replicate and upload to GCS.
      */
-    private async downloadAndUpload(modalFilename: string, userId: string): Promise<ImageGenerationResult> {
-        const modalUrl = `${MODAL_API_URL}/outputs/${modalFilename}`;
-        const response = await fetch(modalUrl);
+    private async downloadAndUpload(replicateUrl: string, userId: string): Promise<ImageGenerationResult> {
+        const response = await fetch(replicateUrl);
 
         if (!response.ok) {
-            throw new Error(`Failed to download image from Modal: ${response.status}`);
+            throw new Error(`Failed to download image from Replicate: ${response.status}`);
         }
 
         const arrayBuffer = await response.arrayBuffer();
@@ -113,16 +102,13 @@ export class ImageGenerationService {
 
         // Generate unique GCS path
         const timestamp = Date.now();
-        const gcsFilename = `generated_images/${userId}/${timestamp}_${modalFilename}`;
+        const randomId = Math.random().toString(36).substring(7);
+        const gcsFilename = `generated_images/${userId}/${timestamp}_${randomId}.webp`;
 
         // Upload to GCS
-        const imageUrl = await gcsService.uploadFromBuffer(buffer, gcsFilename, 'image/png');
+        const imageUrl = await gcsService.uploadFromBuffer(buffer, gcsFilename, 'image/webp');
 
         return { imageUrl, filename: gcsFilename };
-    }
-
-    private sleep(ms: number): Promise<void> {
-        return new Promise(resolve => setTimeout(resolve, ms));
     }
 }
 
