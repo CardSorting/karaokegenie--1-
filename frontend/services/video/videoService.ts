@@ -4,6 +4,7 @@ import { getApiUrl, getAuthHeaders } from '../../utils/api';
 import { Scene, LyricLine, ProcessingState, AspectRatio } from '../../types';
 import { generateLrcFromAudio, generateStoryboardFromAudio, generateBackgroundImage } from './geminiService';
 import { fileToBase64, extractBase64Data } from '../../utils/fileUtils';
+import { uploadImageFromUrl } from '../storage/storageService';
 
 export interface VideoGenerationResult {
     audioUrl?: string; // Durable URL from backend
@@ -111,6 +112,7 @@ export const videoService = {
     async generateAssets(
         file: File,
         style: string,
+        userId: string,
         aspectRatio: AspectRatio = '9:16',
         onProgress?: (status: Partial<ProcessingState>) => void
     ): Promise<VideoGenerationResult> {
@@ -156,12 +158,14 @@ export const videoService = {
                 try {
                     let imageUrl: string;
                     try {
-                        imageUrl = await generateBackgroundImage(s.prompt, aspectRatio);
+                        const base64Image = await generateBackgroundImage(s.prompt, aspectRatio);
+                        // Save to Firebase Storage
+                        imageUrl = await uploadImageFromUrl(base64Image, userId);
                     } catch (err: any) {
                         if (err.message === "IMAGE_SAFETY_FILTERED") {
                             console.warn(`Safety filter hit for scene ${i}, retrying with safe prompt`);
-                            // Fallback to a safe, generic but related prompt
-                            imageUrl = await generateBackgroundImage(`Artistic cinematic visualization of ${s.description}`, aspectRatio);
+                            const fallbackBase64 = await generateBackgroundImage(`Artistic cinematic visualization of ${s.description}`, aspectRatio);
+                            imageUrl = await uploadImageFromUrl(fallbackBase64, userId);
                         } else {
                             throw err;
                         }

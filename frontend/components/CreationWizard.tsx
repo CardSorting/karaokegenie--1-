@@ -44,6 +44,7 @@ const CreationWizard: React.FC<CreationWizardProps> = ({ onBack }) => {
             const result = await videoService.generateAssets(
                 audioFile,
                 selectedStyle,
+                currentUser!.id,
                 '9:16', // Default aspect ratio
                 (status) => setProcessingState(status)
             );
