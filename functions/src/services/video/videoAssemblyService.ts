@@ -18,7 +18,7 @@ export interface RenderRequest {
 
 export class VideoAssemblyService {
 
-    async assembleVideo(request: RenderRequest): Promise<string> {
+    async assembleVideo(request: RenderRequest): Promise<{ url: string; duration: number }> {
         const jobId = uuidv4();
         const workDir = path.join(os.tmpdir(), `render-${jobId}`);
         await fs.ensureDir(workDir);
@@ -33,27 +33,9 @@ export class VideoAssemblyService {
 
             console.log(`[VideoAssemblyService] Processing ${request.scenes.length} scenes with ${imageUrls.length} valid images`);
 
-            // We can download everything in parallel using MediaService, 
-            // OR keep audio separate if we want clear naming. 
-            // Let's do audio separate to ensure we know which file is audio clearly, 
-            // though MediaService returns a Map so we could look it up.
-
-            // Download audio
             const audioPath = path.join(workDir, 'audio.mp3');
-            await mediaService.downloadResources([audioUrl], workDir, 'audio'); // This might name it audio-0.mp3/bin
-            // Actually MediaService naming is index based. Let's just use simple download for audio 
-            // or modify MediaService to handle single files better?
-            // Reverting to manual download for single audio file for simplicity/clarity, 
-            // or use downloadFile directly if imported (it was imported in original file).
-            // Let's use downloadFile from media/downloadService which MediaService wraps.
-            // Wait, I can still use the new service if I want, but let's stick to the specific naming for ffmpeg concat simplicity.
-
-            // Re-using mediaService for images is the big win here.
             const urlToPathMap = await mediaService.downloadResources(imageUrls, workDir, 'image');
 
-            // Handle Audio manually for precise naming or just use the map if I passed it into mediaService.
-            // Let's manually download audio to a known path 'audio.mp3' for simplicity in this specific flow.
-            // Importing downloadFile from correct location (it was in ../media/downloadService)
             await downloadFile(audioUrl, audioPath);
 
             // Get Audio Duration
@@ -115,7 +97,7 @@ export class VideoAssemblyService {
             await gcsService.uploadFile(outputPath, destination);
             const url = await gcsService.getSignedUrl(destination);
 
-            return url;
+            return { url, duration };
 
         } catch (error) {
             console.error(`[VideoAssemblyService] Job ${jobId} failed:`, error);

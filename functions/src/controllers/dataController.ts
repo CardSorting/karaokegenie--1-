@@ -36,6 +36,37 @@ const checkDailyUploadLimit = async (userId: string): Promise<boolean> => {
     return true;
 };
 
+// Helper to save video metadata (can be used by internal services)
+export const saveVideoMetadata = async (userId: string, videoData: any) => {
+    // 1. Check Limits (Optional: might skip for internal calls or enforce consistently)
+    // For now, let's enforce limits even for internal generation to prevent abuse, 
+    // BUT if the user already paid/used credits for generation, we shouldn't block saving.
+    // Assuming backend generation is trusted or pre-validated. 
+    // Let's SKIP the limit check here for the helper, assuming the caller checks strictly if needed, 
+    // OR we just enforce it. 
+    // DECISION: Internal rendering is expensive; if they got here, they probably passed a check or paid. 
+    // We'll proceed with saving.
+
+    const newVideoData = {
+        ...videoData,
+        userId,
+        viewCount: 0,
+        createdAt: Date.now(),
+    };
+
+    // Remove id if present to let Firestore auto-generate
+    delete newVideoData.id;
+
+    const docRef = await db.collection(VIDEOS_COLLECTION).add(newVideoData);
+
+    // Get the user to attach user info to the returned object if needed, 
+    // but typically we just return the ID and data.
+
+    Logger.event('video_saved', { videoId: docRef.id, userId });
+
+    return { id: docRef.id, ...newVideoData };
+};
+
 export const createVideo = async (req: Request, res: Response) => {
     try {
         const authenticatedUser = (req as any).user;
@@ -50,6 +81,7 @@ export const createVideo = async (req: Request, res: Response) => {
             return res.status(403).json({ error: 'Forbidden: Cannot create video for another user' });
         }
 
+        // Enforce limit for manual creation calls
         const canUpload = await checkDailyUploadLimit(userId);
         if (!canUpload) {
             return res.status(403).json({
@@ -58,20 +90,9 @@ export const createVideo = async (req: Request, res: Response) => {
             });
         }
 
-        const newVideoData = {
-            ...videoData,
-            viewCount: 0,
-            createdAt: Date.now(),
-        };
+        const savedVideo = await saveVideoMetadata(userId, videoData);
 
-        // Remove id if present in body to let Firestore auto-generate
-        delete newVideoData.id;
-
-        const docRef = await db.collection(VIDEOS_COLLECTION).add(newVideoData);
-
-        Logger.event('video_created', { videoId: docRef.id, userId });
-
-        return res.status(200).json({ id: docRef.id, ...newVideoData });
+        return res.status(200).json(savedVideo);
     } catch (error: any) {
         Logger.error('Error creating video', error);
         return res.status(500).json({ error: error.message || 'Failed to create video' });

@@ -177,8 +177,7 @@ const AppContent: React.FC = () => {
                     <div className="h-full w-full animate-slide-up">
                         <CreateStudio
                             onBack={() => setCurrentView('feed')}
-                            onPublishSuccess={() => handleNavigate('feed')}
-                            onAuthRequest={() => setIsAuthModalOpen(true)}
+                        // In a real app we would pass a selected video here, logic to do so can be added later
                         />
                     </div>
                 )}

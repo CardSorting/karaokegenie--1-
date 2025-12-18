@@ -48,7 +48,7 @@ app.post('/createVideo', authenticate, createVideo);
 app.post('/updateProfile', authenticate, updateProfile);
 app.post('/incrementViewCount', authenticate, incrementViewCount);
 app.post('/checkUsername', authenticate, checkUsername);
-app.get('/feed', authenticate, getFeed);
+app.get('/feed', getFeed);
 
 // 8. Health Check (Public)
 app.get('/health', (req, res) => {
