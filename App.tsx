@@ -9,7 +9,7 @@ import Navigation from './components/Navigation';
 import DiscoveryPage from './components/DiscoveryPage';
 import AuthModal from './components/AuthModal';
 import PricingPage from './components/PricingPage';
-import CreateStudio from './components/CreateStudio'; // Import new component
+import CreationWizard from './components/CreationWizard'; // Import new component
 
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { useVideoFeed } from './hooks/useVideoFeed';
@@ -175,9 +175,8 @@ const AppContent: React.FC = () => {
 
                 {currentView === 'create' && (
                     <div className="h-full w-full animate-slide-up">
-                        <CreateStudio
+                        <CreationWizard
                             onBack={() => setCurrentView('feed')}
-                        // In a real app we would pass a selected video here, logic to do so can be added later
                         />
                     </div>
                 )}
