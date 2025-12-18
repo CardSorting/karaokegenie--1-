@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import * as admin from 'firebase-admin';
 import { db } from '../firebase';
+import { Logger } from '../utils/observability';
+
 const VIDEOS_COLLECTION = 'videos';
 const USERS_COLLECTION = 'users';
 
@@ -67,9 +69,11 @@ export const createVideo = async (req: Request, res: Response) => {
 
         const docRef = await db.collection(VIDEOS_COLLECTION).add(newVideoData);
 
+        Logger.event('video_created', { videoId: docRef.id, userId });
+
         return res.status(200).json({ id: docRef.id, ...newVideoData });
     } catch (error: any) {
-        console.error('Error creating video:', error);
+        Logger.error('Error creating video', error);
         return res.status(500).json({ error: error.message || 'Failed to create video' });
     }
 };
@@ -101,9 +105,6 @@ export const updateProfile = async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'Missing profile data' });
         }
 
-        // Validate userId match if passed in body (optional, but good for safety)
-        // We will use the authenticated userId for the doc ref regardless.
-
         const sanitizedData: any = {};
         if (data.displayName) sanitizedData.displayName = data.displayName.trim();
         if (data.bio) sanitizedData.bio = data.bio.trim();
@@ -127,9 +128,11 @@ export const updateProfile = async (req: Request, res: Response) => {
         const userRef = db.doc(`${USERS_COLLECTION}/${userId}`);
         await userRef.update(sanitizedData);
 
+        Logger.event('profile_updated', { userId });
+
         return res.status(200).json({ success: true });
     } catch (error: any) {
-        console.error('Error updating profile:', error);
+        Logger.error('Error updating profile', error);
         return res.status(500).json({ error: error.message || 'Failed to update profile' });
     }
 };
@@ -150,7 +153,7 @@ export const incrementViewCount = async (req: Request, res: Response) => {
 
         return res.status(200).json({ success: true });
     } catch (error: any) {
-        console.error('Error incrementing view count:', error);
+        Logger.error('Error incrementing view count', error);
         return res.status(500).json({ error: error.message || 'Failed to increment view count' });
     }
 };
@@ -158,9 +161,6 @@ export const incrementViewCount = async (req: Request, res: Response) => {
 export const checkUsername = async (req: Request, res: Response) => {
     try {
         const { username } = req.body;
-        // Optional: Allow excluding a user ID (e.g. for self-check during edit, though usually client knows this)
-        // For simple availability check, we might just check if it exists.
-        // If the user sends their own ID, we can exclude it.
         const authenticatedUser = (req as any).user;
         const currentUserId = authenticatedUser?.uid;
 
@@ -171,8 +171,7 @@ export const checkUsername = async (req: Request, res: Response) => {
         const available = await isUsernameAvailable(username, currentUserId);
         return res.status(200).json({ available });
     } catch (error: any) {
-        console.error('Error checking username:', error);
-        // Don't fail hard, just say unavailable or error
+        Logger.error('Error checking username', error);
         return res.status(500).json({ error: error.message || 'Failed to check username' });
     }
 };

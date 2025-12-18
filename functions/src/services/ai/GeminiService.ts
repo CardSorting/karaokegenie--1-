@@ -1,4 +1,7 @@
+// Refactored to use centralized utilities
 import { GoogleGenAI, Type } from '@google/genai';
+import { withRetry } from '../../utils/retries';
+import { Logger } from '../../utils/observability';
 
 const STYLES_CONFIG: Record<string, string> = {
     "MEOWACC": "MEOWACC style: playful, kawaii-tech visual language blending pastel Y2K internet aesthetics with cozy cat-themed charm. Early-2000s web culture reborn through soft gradients, bubbly shapes, expressive neko energy. Cute but not childish, nostalgic but digitally clean, whimsical and warm. Pastel palettes (pinks, blues, lavenders, creams), rounded shapes, soft glow, sparkles, and stickers. Cat motifs (ears, paws, whiskers, beans) as recurring visual accents. Comfort meets creativity, avoid harsh contrast or corporate minimalism. Soft, approachable, gentle visual humor, internet-native, and cat-adjacent.",
@@ -40,53 +43,6 @@ const STORYBOARD_SCHEMA = {
     }
 };
 
-// Retry configuration
-const MAX_RETRIES = 3;
-const INITIAL_DELAY_MS = 1000;
-
-/**
- * Sleep utility for retry delays
- */
-function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-/**
- * Retry wrapper with exponential backoff
- */
-async function withRetry<T>(
-    operation: () => Promise<T>,
-    operationName: string,
-    maxRetries: number = MAX_RETRIES
-): Promise<T> {
-    let lastError: Error | null = null;
-
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-        try {
-            return await operation();
-        } catch (error: any) {
-            lastError = error;
-            const isRetryable =
-                error.message?.includes('fetch failed') ||
-                error.message?.includes('ECONNRESET') ||
-                error.message?.includes('timeout') ||
-                error.message?.includes('503') ||
-                error.message?.includes('429');
-
-            if (!isRetryable || attempt === maxRetries) {
-                console.error(`[GeminiService] ${operationName} failed after ${attempt} attempts:`, error.message);
-                throw error;
-            }
-
-            const delay = INITIAL_DELAY_MS * Math.pow(2, attempt - 1);
-            console.warn(`[GeminiService] ${operationName} attempt ${attempt} failed, retrying in ${delay}ms...`);
-            await sleep(delay);
-        }
-    }
-
-    throw lastError;
-}
-
 export class GeminiService {
     private client: GoogleGenAI;
 
@@ -100,7 +56,7 @@ export class GeminiService {
 
     async generateLyrics(audioBase64: string, mimeType: string): Promise<string> {
         return withRetry(async () => {
-            console.log('[GeminiService] Generating lyrics...');
+            Logger.event('gemini_lyrics_start');
 
             const response = await this.client.models.generateContent({
                 model: 'gemini-2.5-flash',
@@ -113,14 +69,14 @@ export class GeminiService {
             });
 
             const text = response.text || "";
-            console.log(`[GeminiService] Lyrics generated, length: ${text.length}`);
+            Logger.event('gemini_lyrics_complete', { length: text.length });
             return text.replace(/```lrc/g, '').replace(/```/g, '').trim();
         }, 'generateLyrics');
     }
 
     async generateStoryboard(audioBase64: string, mimeType: string, style: string): Promise<any[]> {
         return withRetry(async () => {
-            console.log(`[GeminiService] Generating storyboard with style: ${style}`);
+            Logger.event('gemini_storyboard_start', { style });
 
             const response = await this.client.models.generateContent({
                 model: 'gemini-2.5-flash',
@@ -134,39 +90,34 @@ export class GeminiService {
                     systemInstruction: PROMPTS.STORYBOARD_SYSTEM,
                     responseMimeType: "application/json",
                     responseSchema: STORYBOARD_SCHEMA,
-                    maxOutputTokens: 8192, // Increase to prevent truncation
+                    maxOutputTokens: 8192,
                 }
             });
 
             let text = response.text || "[]";
-            console.log(`[GeminiService] Raw storyboard response length: ${text.length}`);
+            Logger.event('gemini_storyboard_response', { length: text.length });
 
-            // Clean up potential markdown formatting
             text = text.replace(/```json/g, '').replace(/```/g, '').trim();
 
-            // Try to parse JSON, with recovery for truncated responses
             let scenes: any[];
             try {
                 scenes = JSON.parse(text);
             } catch (parseError: any) {
-                console.warn(`[GeminiService] JSON parse failed: ${parseError.message}`);
-
-                // Try to recover truncated JSON array
+                Logger.error('gemini_storyboard_parse_failed', parseError, { textSnippet: text.substring(0, 100) });
                 scenes = this.recoverTruncatedJson(text);
 
                 if (scenes.length === 0) {
-                    throw parseError; // Re-throw if recovery failed
+                    throw parseError;
                 }
-
-                console.log(`[GeminiService] Recovered ${scenes.length} scenes from truncated response`);
+                Logger.event('gemini_storyboard_recovered', { count: scenes.length });
             }
 
             if (!Array.isArray(scenes)) {
-                console.warn('[GeminiService] Parsed storyboard is not an array:', scenes);
+                Logger.error('gemini_storyboard_invalid_format', { scenes });
                 return [];
             }
 
-            console.log(`[GeminiService] Successfully parsed ${scenes.length} scenes`);
+            Logger.event('gemini_storyboard_success', { count: scenes.length });
             return scenes;
         }, 'generateStoryboard');
     }
@@ -176,9 +127,6 @@ export class GeminiService {
      */
     private recoverTruncatedJson(text: string): any[] {
         const scenes: any[] = [];
-
-        // Try to find complete objects within the truncated JSON
-        // Match pattern: {"time":..., "description":..., "prompt":...}
         const objectPattern = /\{\s*"time"\s*:\s*(\d+(?:\.\d+)?)\s*,\s*"description"\s*:\s*"([^"]*)"\s*,\s*"prompt"\s*:\s*"((?:[^"\\]|\\.)*)"\s*\}/g;
 
         let match;
@@ -193,10 +141,7 @@ export class GeminiService {
                 // Skip invalid matches
             }
         }
-
-        // Sort by time
         scenes.sort((a, b) => a.time - b.time);
-
         return scenes;
     }
 }

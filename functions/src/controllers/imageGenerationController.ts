@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { imageGenerationService } from '../services/ai/ImageGenerationService';
+import { Logger } from '../utils/observability';
 
 /**
  * Handle image generation requests.
@@ -26,7 +27,7 @@ export const generateImage = async (req: Request, res: Response) => {
         });
 
     } catch (error: any) {
-        console.error('[generateImage] Error:', error);
+        Logger.error('[generateImage] Error', error);
         return res.status(500).json({
             error: error.message || 'Internal server error'
         });
