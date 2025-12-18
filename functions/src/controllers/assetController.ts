@@ -30,13 +30,13 @@ export const generateVideoAssets = async (req: Request, res: Response) => {
                 return url;
             });
 
-        const lyricsTask = geminiService.generateLyrics(audioBase64, mimeType)
+        const lyricsTask = geminiService.generateLyrics(audioBase64, mimeType, { requestId })
             .then(res => {
                 Logger.event('lyrics_generated', { requestId });
                 return res;
             });
 
-        const storyboardTask = geminiService.generateStoryboard(audioBase64, mimeType, style)
+        const storyboardTask = geminiService.generateStoryboard(audioBase64, mimeType, style, { requestId })
             .then(res => {
                 Logger.event('storyboard_generated', { requestId });
                 return res;
