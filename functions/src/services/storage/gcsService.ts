@@ -6,7 +6,8 @@ export class GCSService {
 
     constructor(bucketName?: string) {
         this.storage = new Storage();
-        this.bucketName = bucketName || process.env.STORAGE_BUCKET_NAME || `${process.env.GCLOUD_PROJECT}.firebasestorage.app`;
+        const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT;
+        this.bucketName = bucketName || process.env.STORAGE_BUCKET_NAME || `${projectId}.firebasestorage.app`;
     }
 
     async uploadFile(filePath: string, destination: string, contentType: string = 'video/mp4'): Promise<void> {

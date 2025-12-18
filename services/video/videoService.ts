@@ -51,11 +51,17 @@ export const videoService = {
                 if (xhr.status >= 200 && xhr.status < 300) {
                     resolve();
                 } else {
-                    reject(new Error(`Upload failed with status ${xhr.status}`));
+                    console.error('[videoService] Upload failed with status:', xhr.status, xhr.statusText);
+                    console.error('[videoService] Response:', xhr.responseText);
+                    reject(new Error(`Upload failed with status ${xhr.status}: ${xhr.statusText}`));
                 }
             };
 
-            xhr.onerror = () => reject(new Error('Network error during upload'));
+            xhr.onerror = () => {
+                console.error('[videoService] Network error during upload to:', uploadUrl.split('?')[0]);
+                console.error('[videoService] XHR Status:', xhr.status);
+                reject(new Error('Network error during upload (likely CORS or disconnected)'));
+            };
             xhr.send(file);
         });
     },

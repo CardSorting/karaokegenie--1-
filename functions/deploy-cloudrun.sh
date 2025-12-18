@@ -8,6 +8,13 @@ set -e
 if [ -f .env ]; then
   echo "Loading environment variables from .env..."
   export $(grep -v '^#' .env | xargs)
+  export $(grep -v '^#' .env | xargs)
+fi
+
+# Fallback for STORAGE_BUCKET_NAME if not explicitly set
+if [ -z "$STORAGE_BUCKET_NAME" ] && [ -n "$VITE_FIREBASE_STORAGE_BUCKET" ]; then
+  echo "Setting STORAGE_BUCKET_NAME from VITE_FIREBASE_STORAGE_BUCKET..."
+  export STORAGE_BUCKET_NAME=$VITE_FIREBASE_STORAGE_BUCKET
 fi
 
 PROJECT_ID="dreambeebee"
