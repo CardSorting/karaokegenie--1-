@@ -31,7 +31,8 @@ const CreationWizard: React.FC<CreationWizardProps> = ({ onBack }) => {
     };
 
     const handleBack = () => {
-        if (step === 'style') setStep('upload');
+        if (step === 'editor') setStep('style');
+        else if (step === 'style') setStep('upload');
         else if (step === 'upload') onBack();
     };
 
@@ -78,7 +79,7 @@ const CreationWizard: React.FC<CreationWizardProps> = ({ onBack }) => {
     };
 
     if (step === 'editor' && generatedVideo) {
-        return <CreateStudio onBack={onBack} video={generatedVideo} />;
+        return <CreateStudio onBack={handleBack} video={generatedVideo} />;
     }
 
     return (

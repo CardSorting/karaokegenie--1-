@@ -14,7 +14,7 @@ const Navigation: React.FC<NavigationProps> = ({ currentView, onNavigate }) => {
     const navItems = [
         { view: 'feed' as AppView, icon: Home, label: 'Feed' },
         { view: 'discovery' as AppView, icon: Compass, label: 'Explore' },
-        { view: 'create' as AppView, icon: PlusSquare, label: 'Generate', isSpecial: true },
+        { view: 'create' as AppView, icon: PlusSquare, label: 'New Studio', isSpecial: true },
         { view: 'pricing' as AppView, icon: Crown, label: 'Upgrade' },
         { view: 'profile' as AppView, icon: User, label: 'Profile' },
     ];
