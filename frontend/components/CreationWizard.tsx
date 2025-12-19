@@ -37,45 +37,62 @@ const CreationWizard: React.FC<CreationWizardProps> = ({ onBack }) => {
     };
 
     const startGeneration = async () => {
-        if (!audioFile) return;
+        if (!audioFile || !currentUser) return;
 
         setStep('processing');
         try {
-            const result = await videoService.generateAssets(
+            // Stage 1: Quick Metadata Generation (transcription, storyboard)
+            const metadata = await videoService.generateMetadata(
                 audioFile,
                 selectedStyle,
-                currentUser!.id,
-                '9:16', // Default aspect ratio
                 (status) => setProcessingState(status)
             );
 
-            // Construct the video object
-            if (currentUser) {
-                const newVideo: KaraokeVideo = {
-                    id: 'temp-id', // Will be saved properly later if needed
-                    userId: currentUser.id,
-                    user: currentUser,
-                    title: audioFile.name.replace(/\.[^/.]+$/, ""),
-                    audioUrl: result.audioUrl || '',
-                    lyrics: result.parsedLyrics,
-                    scenes: result.scenes,
-                    duration: 0, // Should be updated once audio is loaded
-                    thumbnailUrl: result.scenes[0]?.imageUrl || '',
-                    viewCount: 0,
-                    createdAt: Date.now(),
-                    genre: 'Pop', // Default
-                    // style is not on KaraokeVideo interface but might be useful to track
-                };
-                setGeneratedVideo(newVideo);
-                setStep('editor');
-            } else {
-                console.error("User not logged in during creation");
-                // Handle error
-            }
-        } catch (error) {
-            console.error(error);
-            // Stay on processing step but show error? Or go back?
-            // For now, let's keep error state visible in processing view or alert
+            // Construct the initial video object (with pending images)
+            const initialVideo: KaraokeVideo = {
+                id: `video-${Date.now()}`,
+                userId: currentUser.id,
+                user: currentUser,
+                title: audioFile.name.replace(/\.[^/.]+$/, ""),
+                audioUrl: metadata.audioUrl,
+                lyrics: metadata.parsedLyrics,
+                scenes: metadata.scenes,
+                duration: 0,
+                thumbnailUrl: '', // Will update once first image arrives
+                viewCount: 0,
+                createdAt: Date.now(),
+                genre: 'Pop',
+            };
+
+            // Transition to Editor IMMEDIATELY
+            setGeneratedVideo(initialVideo);
+            setStep('editor');
+            setProcessingState({ status: 'success', phase: 'finalizing', message: 'Storyboard ready!' });
+
+            // Stage 2: Background Image Hydration
+            videoService.generateScenesImages(
+                metadata.scenes,
+                currentUser.id,
+                '9:16',
+                (index, imageUrl) => {
+                    // Update scenes in real-time as they materialize
+                    setGeneratedVideo(prev => {
+                        if (!prev) return prev;
+                        const newScenes = [...prev.scenes];
+                        newScenes[index] = { ...newScenes[index], imageUrl, status: 'completed' };
+
+                        // Update thumbnail from first scene if needed
+                        const thumbnailUrl = index === 0 ? imageUrl : prev.thumbnailUrl;
+                        return { ...prev, scenes: newScenes, thumbnailUrl };
+                    });
+                }
+            ).catch(err => {
+                console.error("Background image hydration failed", err);
+            });
+
+        } catch (error: any) {
+            console.error("Generation failed:", error);
+            setProcessingState({ status: 'error', message: error.message || 'Generation failed' });
         }
     };
 

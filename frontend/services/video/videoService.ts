@@ -13,6 +13,14 @@ export interface VideoGenerationResult {
     scenes: Scene[];
 }
 
+export interface MetadataResult {
+    audioUrl: string;
+    lyrics: string;
+    parsedLyrics: LyricLine[];
+    scenes: Scene[];
+    audioBase64: string; // Needed for subsequent image generation if we don't want to re-process
+}
+
 export const videoService = {
     /**
      * Get a signed Upload URL from the backend
@@ -109,6 +117,94 @@ export const videoService = {
         throw new Error('Job polling timed out');
     },
 
+    async generateMetadata(
+        file: File,
+        style: string,
+        onProgress?: (status: Partial<ProcessingState>) => void
+    ): Promise<MetadataResult> {
+        const stopTimer = logger.startTimer('Video Metadata Generation');
+
+        try {
+            onProgress?.({ status: 'loading', phase: 'uploading', message: 'Uploading audio file...' });
+            const extension = file.name.split('.').pop() || 'mp3';
+            const { url: uploadUrl, gcsPath } = await this.getUploadUrl(extension, file.type);
+            await this.uploadFileToGCS(file, uploadUrl);
+
+            const bucketName = import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'dreambeebee.firebasestorage.app';
+            const audioUrl = `https://storage.googleapis.com/${bucketName}/${gcsPath}`;
+
+            onProgress?.({ phase: 'generating', message: 'Preparing audio for AI...' });
+            const dataUrl = await fileToBase64(file);
+            const audioBase64 = extractBase64Data(dataUrl);
+
+            onProgress?.({ phase: 'generating', message: 'AI generating lyrics...' });
+            const lyrics = await generateLrcFromAudio(audioBase64, file.type);
+
+            onProgress?.({ phase: 'generating', message: 'AI generating storyboard...' });
+            const rawScenes = await generateStoryboardFromAudio(audioBase64, file.type, style);
+
+            const parsedLyrics = parseLrc(lyrics || "");
+            const scenes: Scene[] = (rawScenes || []).map((s: any, i: number) => ({
+                id: `scene-${i}-${Date.now()}`,
+                time: s.time || (i * 15),
+                description: s.description || `Scene ${i + 1}`,
+                prompt: s.prompt || "Abstract",
+                imageUrl: null,
+                status: 'pending' as const
+            }));
+
+            stopTimer();
+            return { audioUrl, lyrics, parsedLyrics, scenes, audioBase64 };
+        } catch (error: any) {
+            stopTimer();
+            throw error;
+        }
+    },
+
+    async generateScenesImages(
+        scenes: Scene[],
+        userId: string,
+        aspectRatio: AspectRatio = '9:16',
+        onSceneComplete?: (index: number, imageUrl: string) => void,
+        onSceneError?: (index: number, error: string) => void
+    ): Promise<Scene[]> {
+        const totalScenes = scenes.length;
+        const updatedScenes = [...scenes];
+
+        // Process in small batches or one-by-one for robustness as requested
+        for (let i = 0; i < totalScenes; i++) {
+            const s = updatedScenes[i];
+            s.status = 'generating';
+
+            try {
+                let imageUrl: string;
+                try {
+                    const base64Image = await generateBackgroundImage(s.prompt, aspectRatio);
+                    imageUrl = await uploadImageFromUrl(base64Image, userId);
+                } catch (err: any) {
+                    if (err.message === "IMAGE_SAFETY_FILTERED") {
+                        console.warn(`Safety filter hit for scene ${i}, retrying with safe prompt`);
+                        const fallbackBase64 = await generateBackgroundImage(`Artistic cinematic visualization of ${s.description}`, aspectRatio);
+                        imageUrl = await uploadImageFromUrl(fallbackBase64, userId);
+                    } else {
+                        throw err;
+                    }
+                }
+
+                s.imageUrl = imageUrl;
+                s.status = 'completed';
+                onSceneComplete?.(i, imageUrl);
+            } catch (err: any) {
+                console.error(`Failed to generate image for scene ${i}`, err);
+                s.status = 'error';
+                onSceneError?.(i, err.message);
+            }
+        }
+
+        return updatedScenes;
+    },
+
+    // Legacy method maintained for backward compatibility (refactored to use new methods)
     async generateAssets(
         file: File,
         style: string,
@@ -116,100 +212,29 @@ export const videoService = {
         aspectRatio: AspectRatio = '9:16',
         onProgress?: (status: Partial<ProcessingState>) => void
     ): Promise<VideoGenerationResult> {
-        const stopTimer = logger.startTimer('Video Asset Generation (Frontend Gemini)');
-        logger.trackEvent('video_generation_started_frontend', { fileName: file.name, style, aspectRatio });
+        const metadata = await this.generateMetadata(file, style, onProgress);
 
-        try {
-            // Phase 1: Upload File (Still needed for storage/background use)
-            onProgress?.({ status: 'loading', phase: 'uploading', message: 'Uploading audio file...' });
+        onProgress?.({ phase: 'processing_images', message: `AI generating visuals (1/${metadata.scenes.length})...` });
 
-            const extension = file.name.split('.').pop() || 'mp3';
-            const { url: uploadUrl, gcsPath } = await this.getUploadUrl(extension, file.type);
-            await this.uploadFileToGCS(file, uploadUrl);
-
-            // Construct audio URL
-            const bucketName = import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'dreambeebee.firebasestorage.app';
-            const audioUrl = `https://storage.googleapis.com/${bucketName}/${gcsPath}`;
-
-            // Phase 2: Convert to Base64 for Gemini
-            onProgress?.({ phase: 'generating', message: 'Preparing audio for AI...' });
-            const dataUrl = await fileToBase64(file);
-            const audioBase64 = extractBase64Data(dataUrl);
-
-            // Phase 3: Generate Lyrics
-            onProgress?.({ phase: 'generating', message: 'AI generating lyrics...' });
-            const lyrics = await generateLrcFromAudio(audioBase64, file.type);
-
-            // Phase 4: Generate Storyboard
-            onProgress?.({ phase: 'generating', message: 'AI generating storyboard...' });
-            const rawScenes = await generateStoryboardFromAudio(audioBase64, file.type, style);
-
-            // Phase 5: Generate Images for Scenes
-            const totalScenes = rawScenes.length;
-            const scenesWithImages: Scene[] = [];
-
-            for (let i = 0; i < totalScenes; i++) {
-                const s = rawScenes[i];
+        const finalScenes = await this.generateScenesImages(
+            metadata.scenes,
+            userId,
+            aspectRatio,
+            (index) => {
                 onProgress?.({
                     phase: 'processing_images',
-                    message: `AI generating visuals (${i + 1}/${totalScenes})...`
+                    message: `AI generating visuals (${Math.min(index + 2, metadata.scenes.length)}/${metadata.scenes.length})...`
                 });
-
-                try {
-                    let imageUrl: string;
-                    try {
-                        const base64Image = await generateBackgroundImage(s.prompt, aspectRatio);
-                        // Save to Firebase Storage
-                        imageUrl = await uploadImageFromUrl(base64Image, userId);
-                    } catch (err: any) {
-                        if (err.message === "IMAGE_SAFETY_FILTERED") {
-                            console.warn(`Safety filter hit for scene ${i}, retrying with safe prompt`);
-                            const fallbackBase64 = await generateBackgroundImage(`Artistic cinematic visualization of ${s.description}`, aspectRatio);
-                            imageUrl = await uploadImageFromUrl(fallbackBase64, userId);
-                        } else {
-                            throw err;
-                        }
-                    }
-
-                    scenesWithImages.push({
-                        id: `scene-${i}-${Date.now()}`,
-                        time: s.time || (i * 15),
-                        description: s.description || `Scene ${i + 1}`,
-                        prompt: s.prompt || "Abstract",
-                        imageUrl: imageUrl,
-                        status: 'completed' as const
-                    });
-                } catch (err) {
-                    console.error(`Failed to generate image for scene ${i}`, err);
-                    scenesWithImages.push({
-                        id: `scene-${i}-${Date.now()}`,
-                        time: s.time || (i * 15),
-                        description: s.description || `Scene ${i + 1}`,
-                        prompt: s.prompt || "Abstract",
-                        imageUrl: null,
-                        status: 'error' as const
-                    });
-                }
             }
+        );
 
-            // Phase 6: Finalizing
-            onProgress?.({ phase: 'finalizing', message: 'Complete!' });
+        onProgress?.({ status: 'success', phase: 'finalizing', message: 'Complete!' });
 
-            const parsedLyrics = parseLrc(lyrics || "");
-            const scenes: Scene[] = scenesWithImages;
-
-            onProgress?.({ status: 'success', phase: 'finalizing', message: 'Complete!' });
-
-            stopTimer();
-            logger.trackEvent('video_generation_completed_frontend', { sceneCount: scenes.length });
-
-            return { audioUrl, lrcContent: lyrics, parsedLyrics, scenes };
-
-        } catch (error: any) {
-            stopTimer();
-            onProgress?.({ status: 'error', message: error.message || 'Generation failed' });
-            logger.trackError('Video Asset Generation Failed (Frontend Gemini)', { error: error.message });
-            throw error;
-        }
+        return {
+            audioUrl: metadata.audioUrl,
+            lrcContent: metadata.lyrics,
+            parsedLyrics: metadata.parsedLyrics,
+            scenes: finalScenes
+        };
     }
 };
