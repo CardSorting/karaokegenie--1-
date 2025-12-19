@@ -9,41 +9,11 @@ const getClient = () => {
 
 import { retry } from '../../utils/retry';
 
-export const generateBackgroundImage = async (prompt: string, aspectRatio: string): Promise<string> => {
-    const ai = getClient();
-
-    return retry(async () => {
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash-image',
-            contents: { parts: [{ text: PROMPTS.IMAGE_GENERATION(prompt) }] },
-            config: {
-                imageConfig: {
-                    aspectRatio: (aspectRatio === '9:16' ? '9:16' : '16:9') as any,
-                    imageSize: '1K'
-                }
-            }
-        });
-
-        const parts = response.candidates?.[0]?.content?.parts || [];
-        const imgPart = parts.find(p => p.inlineData);
-
-        if (imgPart?.inlineData?.data) {
-            return `data:image/png;base64,${imgPart.inlineData.data}`;
-        }
-
-        // Handle safety filter or empty response
-        if (response.candidates?.[0]?.finishReason === 'SAFETY') {
-            throw new Error("IMAGE_SAFETY_FILTERED");
-        }
-
-        throw new Error("EMPTY_IMAGE_RESPONSE");
-    }, { maxRetries: 2, initialDelay: 2000 });
-};
 
 export const generateLrcFromAudio = async (audioBase64: string, mimeType: string): Promise<string> => {
     const ai = getClient();
     const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
+        model: 'gemini-2.5-flash',
         contents: {
             parts: [
                 { text: PROMPTS.LYRICS_TRANSCRIPTION },
@@ -61,7 +31,7 @@ export const generateStoryboardFromAudio = async (audioBase64: string, mimeType:
     const styleDesc = STYLES_CONFIG[style] || "";
 
     const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
+        model: 'gemini-2.5-flash',
         contents: {
             parts: [
                 { text: PROMPTS.STORYBOARD_USER(style, styleDesc) },

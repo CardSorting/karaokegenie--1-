@@ -2,7 +2,7 @@ import { parseLrc } from '../../utils/lrcParser';
 import { logger } from '../../utils/observability';
 import { getApiUrl, getAuthHeaders } from '../../utils/api';
 import { Scene, LyricLine, ProcessingState, AspectRatio } from '../../types';
-import { generateLrcFromAudio, generateStoryboardFromAudio, generateBackgroundImage } from './geminiService';
+import { generateLrcFromAudio, generateStoryboardFromAudio } from './geminiService';
 import { fileToBase64, extractBase64Data } from '../../utils/fileUtils';
 import { uploadImageFromUrl } from '../storage/storageService';
 
@@ -179,16 +179,28 @@ export const videoService = {
             try {
                 let imageUrl: string;
                 try {
-                    const base64Image = await generateBackgroundImage(s.prompt, aspectRatio);
-                    imageUrl = await uploadImageFromUrl(base64Image, userId);
-                } catch (err: any) {
-                    if (err.message === "IMAGE_SAFETY_FILTERED") {
-                        console.warn(`Safety filter hit for scene ${i}, retrying with safe prompt`);
-                        const fallbackBase64 = await generateBackgroundImage(`Artistic cinematic visualization of ${s.description}`, aspectRatio);
-                        imageUrl = await uploadImageFromUrl(fallbackBase64, userId);
-                    } else {
-                        throw err;
+                    const apiUrl = getApiUrl('generateImage');
+                    const headers = await getAuthHeaders();
+
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify({
+                            prompt: s.prompt,
+                            aspectRatio: aspectRatio === '9:16' ? '9:16' : '16:9'
+                        })
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json().catch(() => ({}));
+                        throw new Error(errorData.error || `Failed to generate image: ${response.status}`);
                     }
+
+                    const result = await response.json();
+                    imageUrl = result.imageUrl;
+                } catch (err: any) {
+                    console.error(`Failed to generate image for scene ${i}`, err);
+                    throw err;
                 }
 
                 s.imageUrl = imageUrl;
